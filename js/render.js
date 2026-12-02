@@ -347,12 +347,14 @@ function drawCrosshair() {
   ctx.beginPath(); ctx.arc(mx + 0.5, my + 0.5, 6, 0, 6.283); ctx.stroke();
   ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(mx - 10, my, 4, 1); ctx.fillRect(mx + 7, my, 4, 1); ctx.fillRect(mx, my - 10, 1, 4); ctx.fillRect(mx, my + 7, 1, 4); ctx.fillRect(mx, my, 1, 1);
 }
-function drawHUD() {
+function drawHUD(ck) {
   const p = player, F = FAC[G.fac];
+  if (!ck) {
   // aliados/enemigos en pantalla: marcas y flechas a los objetivos
   for (const e of ents) if (e.alive && e.kind === 'ship' && e !== p && e.side === 1 && e !== (p && p.target)) { const x = SX(e.x), y = SY(e.y); if (x > 0 && y > 0 && x < W && y < H) drawBrackets(x, y, e.t.r + 3, 'rgba(255,74,58,0.55)'); }
   if (p) for (const w of G.waypts) { if (!edgeArrow(w.x, w.y, w.col, w.label) && w.label && !w.ent) text(w.label, SX(w.x), SY(w.y) - (gates.length ? 54 : 22), w.col, 1, 'center'); }
   if (p && p.alive) drawCrosshair();
+  }
   // daño recibido: viñeta roja
   if (G.hurt > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.6); g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(255,30,20,${G.hurt * 0.45})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   // objetivos y radio
@@ -362,7 +364,7 @@ function drawHUD() {
   for (const m of G.msgs) { const a = clamp(m.t, 0, 1); ctx.globalAlpha = a; if (m.who) { const w = text(m.who + ':', 6, y, '#ffd23a'); text(m.txt, 6 + w + 4, y, m.col); } else text(m.txt, 6, y, m.col); ctx.globalAlpha = 1; y += 8; }
   if (G.toast) text(G.toast.t, W / 2, H / 2 + 46, '#ffd23a', 1, 'center');
   if (G.banner) { const b = G.banner, a = clamp(b.t, 0, 1); ctx.globalAlpha = a; text(b.txt, W / 2, H * 0.24, b.col, 3, 'center'); if (b.sub) text(b.sub, W / 2, H * 0.24 + 20, '#e8ecff', 1, 'center'); ctx.globalAlpha = 1; }
-  if (OPTS.mini) drawMinimap(W - 106, 6, 100);
+  if (OPTS.mini && !ck) drawMinimap(W - 106, 6, 100);
   if (!p) return;
   if (!p.alive) { text('DERRIBADO', W / 2, H - 40, '#ff4a3a', 2, 'center'); return; }
   // panel de la nave

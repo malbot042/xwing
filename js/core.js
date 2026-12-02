@@ -98,7 +98,7 @@ const GL = { b: radial('90,170,255', .3), o: radial('255,140,40', .3), g: radial
 function glow(g, x, y, r, a = 1) { ctx.globalAlpha = a; ctx.drawImage(g, x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; }
 
 // ---------- audio (sintetizado, sin ficheros) ----------
-const OPTS = Object.assign({ vol: 8, mus: 6, crt: 8, mini: true }, store.get('opts', {}));
+const OPTS = Object.assign({ vol: 8, mus: 6, crt: 8, mini: true, cockpit: false, fovI: 1 }, store.get('opts', {}));
 function saveOpts() { store.set('opts', OPTS); applyVolume(); }
 const AU = { ctx: null, on: store.get('sound', true), engG: null, engF: null, hitT: 0 };
 function applyVolume() { if (AU.master) AU.master.gain.value = AU.on ? 0.55 * OPTS.vol / 8 : 0; }

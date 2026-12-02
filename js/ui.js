@@ -9,7 +9,7 @@ const clickIn = (x, y, w, h) => pressed.lmb && hit(x, y, w, h);
 const CONTROLS = [
   ['W / S', 'ACELERAR / FRENAR'], ['A / D', 'TONEL (ESQUIVA)'], ['RATON', 'APUNTA EL MORRO'], ['CLIC IZQ.', 'LASER'], ['CLIC DER. / F', 'TORPEDO / MISIL'],
   ['MAYUS / ESP.', 'TURBO'], ['R · Q · E', 'BLANCO: MIRA · SIG. · ATACANTE'], ['1 · 2 · 3', 'ESCUADRA: ATACAR · CUBRIR · LIBRE'],
-  ['Z · N · C · M', 'ZOOM · MAPA · CRT · SONIDO'], ['P / ESC', 'PAUSA'],
+  ['V', 'VISTA DE CABINA / CENITAL'], ['Z · N · C · M', 'ZOOM · MAPA · CRT · SONIDO'], ['P / ESC', 'PAUSA'],
 ];
 
 // fondo animado del título: el espacio con cazas cruzando
@@ -49,8 +49,8 @@ function drawMenu() {
     if (sel) text(m.desc, W / 2, 182, '#e8ecff', 1, 'center');
   }
   // controles
-  box(40, 196, W - 80, 66);
-  CONTROLS.forEach(([k, d], i) => { const x = 46 + (i % 2) * 198, y = 201 + (i >> 1) * 12; text(k, x, y, '#ffd23a'); text(d, x + 54, y, '#a8b4c8'); });
+  box(40, 195, W - 80, 70);
+  CONTROLS.forEach(([k, d], i) => { const x = 46 + (i % 2) * 198, y = 200 + (i >> 1) * 11; text(k, x, y, '#ffd23a'); text(d, x + 54, y, '#a8b4c8'); });
 }
 
 // ---------- hangar ----------
@@ -147,8 +147,8 @@ function drawPause() {
     box(W / 2 - 70, y - 4, 140, 16, sel ? 'rgba(60,40,10,0.9)' : 'rgba(2,6,18,0.85)', sel ? '#ffd23a' : '#1d2c48');
     text(n, W / 2, y + 2, sel ? '#ffd23a' : '#c8d0e0', 1, 'center');
   });
-  box(40, 142, W - 80, 66);
-  CONTROLS.forEach(([k, d], i) => { const x = 46 + (i % 2) * 198, y = 147 + (i >> 1) * 12; text(k, x, y, '#ffd23a'); text(d, x + 54, y, '#a8b4c8'); });
+  box(40, 141, W - 80, 70);
+  CONTROLS.forEach(([k, d], i) => { const x = 46 + (i % 2) * 198, y = 146 + (i >> 1) * 11; text(k, x, y, '#ffd23a'); text(d, x + 54, y, '#a8b4c8'); });
   text('ZOOM: ' + ZOOMS[ZI][2] + ' · CRT: ' + (OPTS.crt ? 'SI' : 'NO') + ' · SONIDO: ' + (AU.on ? 'SI' : 'NO'), W / 2, 216, '#8a9ab0', 1, 'center');
 }
 

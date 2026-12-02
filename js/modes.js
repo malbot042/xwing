@@ -49,7 +49,9 @@ function startGame() {
 // ---------- control del jugador ----------
 function controlPlayer(dt) {
   const p = player, I = p.in, wm = worldMouse();
-  if (pad && (Math.abs(pad.ax) + Math.abs(pad.ay) > 0.3)) I.aim = Math.atan2(pad.ay, pad.ax);
+  // cabina: el ratón a izquierda o derecha del centro marca cuánto giras
+  if (OPTS.cockpit) I.aim = p.a + clamp(pad && Math.abs(pad.ax) > 0.2 ? pad.ax : (mouse.x - W / 2) / (W * 0.4), -1, 1) * 1.3;
+  else if (pad && (Math.abs(pad.ax) + Math.abs(pad.ay) > 0.3)) I.aim = Math.atan2(pad.ay, pad.ax);
   else if (Math.hypot(wm.x - p.x, wm.y - p.y) > 6) I.aim = Math.atan2(wm.y - p.y, wm.x - p.x);
   I.th = (K('w') || K('arrowup') ? 1 : 0) - (K('s') || K('arrowdown') ? 1 : 0);
   // A / D: tonel lateral (esquiva)
@@ -80,6 +82,12 @@ function controlPlayer(dt) {
   setEngine(p.th, p.boost);
 }
 function enemyNearCursor(maxD) {
+  if (OPTS.cockpit) {
+    // cabina: el enemigo más cercano a la dirección de la mira
+    const ma = player.a + Math.atan((mouse.x - W / 2) / (W / 2 / Math.tan(CK.fov / 2))); let best = null, bs = 1e9;
+    for (const e of ents) { if (!e.alive || !isFoe(player, e)) continue; const d = dist(player, e), off = Math.abs(wrap(angTo(player, e) - ma)); if (off > 0.9) continue; const sc = off * 3 + d / 1500; if (sc < bs) { bs = sc; best = e; } }
+    return best;
+  }
   const wm = worldMouse(); let best = null, bd = maxD;
   for (const e of ents) { if (!e.alive || !isFoe(player, e)) continue; const p = e.kind === 'cap' ? e : e, d = Math.hypot(p.x - wm.x, p.y - wm.y) - (e.kind === 'cap' ? e.R * 0.6 : 0); if (d < bd) { bd = d; best = e; } }
   return best;
@@ -104,7 +112,7 @@ function updateGame(dt) {
   // cámara: sigue a la nave (o al compañero que se observa) y se adelanta hacia la mira
   const f = player && player.alive ? player : G.spectate && G.spectate.alive ? G.spectate : null;
   if (f) {
-    const mx = (mouse.x - W / 2) * 0.28, my = (mouse.y - H / 2) * 0.28, tx = f.x + f.vx * 0.25 + (f === player ? mx : 0), ty = f.y + f.vy * 0.25 + (f === player ? my : 0);
+    const ck = OPTS.cockpit && f === player, mx = ck ? Math.cos(f.a) * 350 : (mouse.x - W / 2) * 0.28, my = ck ? Math.sin(f.a) * 350 : (mouse.y - H / 2) * 0.28, tx = f.x + f.vx * 0.25 + (f === player ? mx : 0), ty = f.y + f.vy * 0.25 + (f === player ? my : 0);
     G.cam.x = lerp(G.cam.x, tx, clamp(dt * 6, 0, 1)); G.cam.y = lerp(G.cam.y, ty, clamp(dt * 6, 0, 1));
   }
   // intensidad para la música

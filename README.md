@@ -31,7 +31,8 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | Q / Tab | Siguiente enemigo por distancia |
 | E | Fijar a quien te está atacando |
 | 1 · 2 · 3 | Órdenes a la escuadra: atacar mi blanco · cubrirme · libre acción |
-| Z / rueda | Zoom (cerca, normal, lejos, muy lejos) |
+| V | **Vista de cabina** / vista cenital |
+| Z / rueda | Zoom (cerca, normal, lejos, muy lejos); en cabina, campo de visión (54 a 115 grados) |
 | N · C · M | Minimapa · efecto CRT · sonido |
 | P / Esc | Pausa (continuar, reiniciar, hangar, menú) |
 
@@ -50,6 +51,18 @@ El vuelo es arcade, como un avión en la atmósfera y no como una nave en el vac
 - Cuanto más despacio vas, más cerrado giras (frena con S para ganar a un enemigo en un giro). Con turbo vas más rápido, pero giras más abierto y derrapas más.
 - Los **virajes cerrados cuestan velocidad** y en las curvas la nave **derrapa** un poco hacia fuera.
 - Al girar, la nave se inclina.
+
+## Vista de cabina
+
+Con **V** pasas de la vista cenital a la de cabina y vuelves; se recuerda entre partidas. El mundo sigue siendo el mismo plano 2D, pero se ve en perspectiva desde el asiento del piloto, con los ojos un poco por encima del plano:
+
+- Los cazas se ven en escorzo, orientados según su rumbo (un poco más grandes de lo real para que se distingan), y las naves capitales, como bloques con cubierta, costados, cúpulas generadoras y torretas.
+- Estrellas y planetas al fondo giran con tu rumbo; el polvo espacial cercano da sensación de velocidad.
+- **Ratón a la izquierda o a la derecha del centro: giras hacia ese lado**, más cuanto más lejos esté. La retícula fija del centro marca hacia dónde disparan los cañones.
+- R fija el enemigo más cercano a la dirección del ratón. El blanco lleva corchetes, blocaje y rombo de anticipación como en cenital; si queda fuera de la vista, una flecha en el borde indica hacia qué lado girar.
+- Los objetivos se marcan con un rombo y su distancia, o con una flecha si están fuera de la vista. El radar y los paneles van en la consola.
+- Cada bando tiene su cabina: montantes de la cubierta y morro del caza en la Alianza, ventana octogonal con radios en el Imperio.
+- Al caer, la vista pasa a cenital para seguir a tus compañeros.
 
 ## Naves
 
@@ -108,6 +121,7 @@ js/ship.js     vuelo, láseres, torpedos, blocaje, daño, naves capitales y torr
 js/ai.js       IA de cazas y bombarderos
 js/modes.js    control del jugador, entrenamiento, duelo, 5 vs 5 y misiones
 js/render.js   fondo, sprites de las naves, HUD, radar y minimapa
+js/cockpit.js  vista de cabina: proyección en perspectiva, cabinas por bando y HUD
 js/ui.js       menú, hangar, pausa y resultado
 js/main.js     bucle principal y arranque directo para pruebas
 ```
@@ -120,6 +134,7 @@ Parámetros de URL para arrancar directamente (útiles con un navegador sin inte
 index.html?demo=squad&fac=imp&ship=1          # modo (train, duel, squad, mission), bando y nave (0-3)
 index.html?demo=mission&mission=2&diff=2      # misión (0-4) y dificultad (0-2)
 index.html?demo=duel&rival=3                  # rival del duelo (0-3)
+index.html?demo=squad&cockpit=1               # empieza en vista de cabina (0 cenital)
 index.html?demo=squad&auto=1&warp=3600        # el jugador vuela con la IA y se simulan 60 s
 index.html?demo=squad&auto=1&god=1&warp=6000&dump=600   # invulnerable; vuelca el estado en la página
 index.html?screen=hangar&mode=mission
