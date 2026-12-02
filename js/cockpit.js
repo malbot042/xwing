@@ -161,9 +161,10 @@ function ckHUD() {
     if (k) text(String(Math.abs(k * 10)), d.x + 4, d.y - 2, 'rgba(120,200,160,0.7)', 1, 'left', null);
   }
   ctx.restore();
-  // retícula fija: hacia donde disparan los cañones
-  ctx.strokeStyle = 'rgba(160,220,255,0.8)';
-  ctx.beginPath(); ctx.moveTo(cx - 14, cy); ctx.lineTo(cx - 5, cy); ctx.moveTo(cx + 5, cy); ctx.lineTo(cx + 14, cy); ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy - 4); ctx.moveTo(cx, cy + 4); ctx.lineTo(cx, cy + 10); ctx.stroke();
+  // morro (marca fija) y cono que alcanzan los cañones
+  ctx.strokeStyle = 'rgba(160,220,255,0.6)';
+  ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.lineTo(cx - 4, cy + 4); ctx.lineTo(cx, cy); ctx.lineTo(cx + 4, cy + 4); ctx.lineTo(cx + 10, cy); ctx.stroke();
+  ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(160,220,255,0.18)'; ctx.beginPath(); ctx.arc(cx, cy, Math.tan(GUN_CONE) * CKf, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
   // altímetro y variómetro
   const zt = Math.round(p.z / 10), vz = Math.round(p.vz / 10);
   const ay = H - 118;
@@ -188,10 +189,15 @@ function ckHUD() {
       if (t.kind === 'ship') { const lp = leadPoint(p, t, p.t.gun.spd), lq = ckPt(lp.x, lp.y, tz + (t.vz || 0) * lp.d / p.t.gun.spd); if (lq) { ctx.strokeStyle = '#ffd23a'; ctx.beginPath(); ctx.moveTo(lq.x, lq.y - 3); ctx.lineTo(lq.x + 3, lq.y); ctx.lineTo(lq.x, lq.y + 3); ctx.lineTo(lq.x - 3, lq.y); ctx.closePath(); ctx.stroke(); } }
     } else ckEdge(t.x, t.y, tz, col, 'BLANCO');
   }
-  // mando: el ratón marca hacia dónde giras y cabeceas
-  const mx = Math.round(mouse.x), my = Math.round(clamp(mouse.y, 10, H - 90)), hm = G.hitMark > 0;
-  ctx.strokeStyle = hm ? '#ff6a4a' : '#7fe6ff'; ctx.beginPath(); ctx.arc(mx + 0.5, my + 0.5, 4, 0, 6.283); ctx.stroke();
-  ctx.strokeStyle = 'rgba(127,230,255,0.25)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(mx, my); ctx.stroke();
+  // punto de mira de los cañones (ratón): rojo al enfocar un blanco, gris fuera del cono
+  const mx = Math.round(mouse.x), my = Math.round(mouse.y), hm = G.hitMark > 0;
+  const mc = hm ? '#ff6a4a' : p.focus ? '#ff4a3a' : p.gunOut ? 'rgba(160,170,190,0.6)' : '#7fe6ff';
+  ctx.strokeStyle = mc; ctx.fillStyle = mc; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(mx + 0.5, my + 0.5, p.focus ? 9 : 7, 0, 6.283); ctx.stroke();
+  ctx.fillRect(mx - 12, my, 5, 1); ctx.fillRect(mx + 8, my, 5, 1); ctx.fillRect(mx, my - 12, 1, 5); ctx.fillRect(mx, my + 8, 1, 5); ctx.fillRect(mx, my, 1, 1);
+  if (p.focus) text('ENFOCADO', mx, my + 14, '#ff4a3a', 1, 'center');
+  // los disparos salen hacia aquí aunque la mira esté fuera del cono
+  if (p.gunOut && p.gunDir) { const g = p.gunDir, q = ckPt(p.x + g.x * 600, p.y + g.y * 600, p.z + g.z * 600); if (q) { ctx.strokeStyle = 'rgba(127,230,255,0.7)'; ctx.strokeRect(Math.round(q.x) - 2.5, Math.round(q.y) - 2.5, 5, 5); } }
   if (Math.abs(p.z) > ZMAX - 40) text(p.z > 0 ? 'TECHO DE COMBATE' : 'FONDO DE COMBATE', cx, cy + 40, (G.t * 4 | 0) % 2 ? '#ff4a3a' : '#ffd23a', 1, 'center');
 }
 

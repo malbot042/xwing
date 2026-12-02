@@ -12,7 +12,7 @@ function resetWorld() {
   ents = []; shots = []; torps = []; parts = []; fx = []; pickups = []; gates = []; rocks = []; cells.clear();
   G.seed = (Math.random() * 1e9) | 0; G.gone = new Set(); G.rockMul = 1; G.field = null; G.clear = [];
   G.t = 0; G.msgs = []; G.banner = null; G.hurt = 0; G.shake = 0; G.hitMark = 0; G.over = null; G.overT = 0; G.capKills = 0;
-  G.objs = []; G.waypts = []; G.inten = 0; G.time = 0; G.timer = 0; G.order = 'free'; G.spectate = null;
+  G.objs = []; G.waypts = []; G.inten = 0; G.tap = {}; G.time = 0; G.timer = 0; G.order = 'free'; G.spectate = null;
 }
 function makePlayer(x, y, a) {
   player = spawnShip(myShipId(), 0, x, y, a, { ai: false, name: 'LIDER' });
@@ -49,11 +49,15 @@ function startGame() {
 // ---------- control del jugador ----------
 function controlPlayer(dt) {
   const p = player, I = p.in, wm = worldMouse();
-  // cabina: el ratón a izquierda o derecha del centro marca cuánto giras, arriba o abajo cuánto subes o bajas
-  I.pitch = null;
+  I.pitch = null; p.gunDir = null;
   if (OPTS.cockpit) {
-    I.aim = p.a + clamp(pad && Math.abs(pad.ax) > 0.2 ? pad.ax : (mouse.x - W / 2) / (W * 0.4), -1, 1) * 1.3;
-    I.pitch = clamp(pad && Math.abs(pad.ay) > 0.2 ? -pad.ay : -(mouse.y - Math.round(H * 0.44)) / (H * 0.3), -1, 1);
+    // cabina: WASD pilota (W sube, S baja, A/D ladean y giran; doble toque de A/D, tonel)
+    // y el ratón mueve el punto de mira de los cañones
+    const yaw = (K('d') ? 1 : 0) - (K('a') ? 1 : 0), pit = (K('w') ? 1 : 0) - (K('s') ? 1 : 0);
+    I.aim = p.a + clamp(pad && Math.abs(pad.mx) > 0.2 ? pad.mx : yaw, -1, 1) * 1.3;
+    I.pitch = clamp(pad && Math.abs(pad.my) > 0.2 ? -pad.my : pit, -1, 1);
+    if (pad && Math.abs(pad.ax) + Math.abs(pad.ay) > 0.2) { mouse.x = W / 2 + pad.ax * W * 0.3; mouse.y = Math.round(H * 0.44) + pad.ay * H * 0.3; }
+    cockpitAim(p, dt);
   }
   // vista cenital: la altitud se ajusta sola hacia el blanco o el siguiente objetivo
   else {
@@ -61,10 +65,18 @@ function controlPlayer(dt) {
     if (pad && (Math.abs(pad.ax) + Math.abs(pad.ay) > 0.3)) I.aim = Math.atan2(pad.ay, pad.ax);
     else if (Math.hypot(wm.x - p.x, wm.y - p.y) > 6) I.aim = Math.atan2(wm.y - p.y, wm.x - p.x);
   }
-  I.th = (K('w') || K('arrowup') ? 1 : 0) - (K('s') || K('arrowdown') ? 1 : 0);
-  // A / D: tonel lateral (esquiva)
-  if (pressed.a || pressed.arrowleft) I.roll = -1; else if (pressed.d || pressed.arrowright) I.roll = 1;
-  if (pad) { if (Math.abs(pad.my) > 0.3) I.th = clamp(-pad.my, -1, 1); if (pressed.padroll) I.roll = pad.mx < 0 ? -1 : 1; }
+  if (OPTS.cockpit) {
+    // gas: flechas arriba/abajo (o X para frenar); sin tocar, velocidad de crucero
+    I.th = (K('arrowup') ? 1 : 0) - (K('arrowdown') || K('x') ? 1 : 0);
+    const tap = k => { const r = pressed[k] && G.t - (G.tap[k] || -9) < 0.3; if (pressed[k]) G.tap[k] = G.t; return r; };
+    if (tap('a') || pressed.arrowleft) I.roll = -1; else if (tap('d') || pressed.arrowright) I.roll = 1;
+    if (pad && pressed.padroll) I.roll = pad.mx < 0 ? -1 : 1;
+  } else {
+    I.th = (K('w') || K('arrowup') ? 1 : 0) - (K('s') || K('arrowdown') ? 1 : 0);
+    // A / D: tonel lateral (esquiva)
+    if (pressed.a || pressed.arrowleft) I.roll = -1; else if (pressed.d || pressed.arrowright) I.roll = 1;
+    if (pad) { if (Math.abs(pad.my) > 0.3) I.th = clamp(-pad.my, -1, 1); if (pressed.padroll) I.roll = pad.mx < 0 ? -1 : 1; }
+  }
   I.boost = K('shift') || K(' ');
   if (mouse.down || K('padfire') || K('j')) fireLasers(p);
   if (pressed.rmb || pressed.padtorp || pressed.f || pressed.k) {
@@ -89,11 +101,46 @@ function controlPlayer(dt) {
   }
   setEngine(p.th, p.boost);
 }
+// cabina: dirección de los cañones hacia el punto de mira (dentro de un cono delante del morro).
+// Si el punto de mira está sobre un enemigo lo enfoca: pasa a ser el blanco y los disparos
+// van a su punto de anticipación
+const GUN_CONE = 0.45;
+function cockpitAim(p, dt) {
+  // pantalla → vista (deshaciendo el alabeo)
+  const dx = mouse.x - W / 2, dy = mouse.y - CKh, c = Math.cos(-CKr), s = Math.sin(-CKr);
+  let l = (dx * c - dy * s) / CKf, u = -(dx * s + dy * c) / CKf, f = 1;
+  // enfoque: el enemigo más cercano a la mira en pantalla
+  let foc = null, fd = 22;
+  for (const e of ents) {
+    if (!e.alive || !isFoe(p, e)) continue;
+    const ap = aimPoint(e, p), q = ckPt(ap.x, ap.y, zOf(e)); if (!q || q.f > 1600) continue;
+    let d = Math.hypot(q.x - mouse.x, q.y - mouse.y) - (e.kind === 'ship' ? e.t.r * CK.big * q.s : 10);
+    if (e.kind === 'ship') { const lp = leadPoint(p, e, p.t.gun.spd), lq = ckPt(lp.x, lp.y, zOf(e) + (e.vz || 0) * lp.d / p.t.gun.spd); if (lq) d = Math.min(d, Math.hypot(lq.x - mouse.x, lq.y - mouse.y) - 4); }
+    if (d < fd) { fd = d; foc = e; }
+  }
+  p.focus = foc;
+  if (foc) {
+    p.focusT = (p.focusT || 0) + dt;
+    if (p.focusT > 0.2 && p.target !== foc) setTarget(foc);
+    // apunta al punto de anticipación del blanco enfocado
+    const gs = p.t.gun.spd, lp = foc.kind === 'ship' ? leadPoint(p, foc, gs) : Object.assign({ d: dist(p, foc) }, aimPoint(foc, p)), tt = lp.d / gs;
+    const v = ckView(lp.x, lp.y, zOf(foc) + ((foc.vz || 0) - p.vz * 0.6) * tt);
+    if (v.f > 1) { f = v.f; l = v.l; u = v.u + CK.eh; }
+  } else p.focusT = 0;
+  // limita al cono de los cañones
+  let n = Math.hypot(f, l, u); f /= n; l /= n; u /= n;
+  const off = Math.acos(clamp(f, -1, 1));
+  p.gunOut = off > GUN_CONE;
+  if (p.gunOut) { const k = Math.sin(GUN_CONE) / (Math.hypot(l, u) || 1); f = Math.cos(GUN_CONE); l *= k; u *= k; }
+  // vista → mundo
+  const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch), f0 = f * cp - u * sp, dz = f * sp + u * cp, ca = Math.cos(p.a), sa = Math.sin(p.a);
+  p.gunDir = { x: f0 * ca - l * sa, y: f0 * sa + l * ca, z: dz };
+}
 function enemyNearCursor(maxD) {
   if (OPTS.cockpit) {
-    // cabina: el enemigo más cercano a la dirección de la mira
-    const ma = player.a + Math.atan((mouse.x - W / 2) / (W / 2 / Math.tan(CK.fov / 2))); let best = null, bs = 1e9;
-    for (const e of ents) { if (!e.alive || !isFoe(player, e)) continue; const d = dist(player, e), off = Math.abs(wrap(angTo(player, e) - ma)); if (off > 0.9) continue; const sc = off * 3 + d / 1500; if (sc < bs) { bs = sc; best = e; } }
+    // cabina: el enemigo que se ve más cerca del punto de mira
+    let best = null, bs = 1e9;
+    for (const e of ents) { if (!e.alive || !isFoe(player, e)) continue; const ap = aimPoint(e, player), q = ckPt(ap.x, ap.y, zOf(e)); if (!q) continue; const sc = Math.hypot(q.x - mouse.x, q.y - mouse.y) + q.f / 60; if (sc < bs) { bs = sc; best = e; } }
     return best;
   }
   const wm = worldMouse(); let best = null, bd = maxD;

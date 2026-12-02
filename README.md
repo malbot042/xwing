@@ -22,7 +22,7 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | Entrada | Acción |
 |---------|--------|
 | W / S | Acelerar / frenar. Sin tocar nada vuelas a velocidad de crucero; nunca te paras ni vas marcha atrás |
-| Ratón arriba / abajo (cabina) | Subir / bajar. En vista cenital la altitud se ajusta sola hacia el blanco o el objetivo |
+| | En vista cenital la altitud se ajusta sola hacia el blanco o el objetivo. **En cabina los controles cambian** (ver abajo) |
 | A / D (o ← / →) | Tonel lateral: esquiva rápida hacia ese lado; durante el giro los láseres no te tocan (gasta energía, 1 s de espera) |
 | Ratón | El morro gira hacia la mira y la nave va siempre hacia donde apunta. El punto azul delante de la nave marca hacia dónde disparan los cañones ahora mismo |
 | Clic izquierdo / J | Láser (gasta energía, se recarga sola) |
@@ -61,9 +61,22 @@ Con **V** pasas de la vista cenital a la de cabina y vuelves; se recuerda entre 
 
 - Los cazas se ven en escorzo según su rumbo y según los mires desde arriba o desde abajo (un poco más grandes de lo real para que se distingan), y las naves capitales, como bloques con cubierta, costados, quilla, cúpulas generadoras y torretas.
 - Estrellas y planetas al fondo giran con tu rumbo; el polvo espacial cercano da sensación de velocidad.
-- **Ratón a la izquierda o a la derecha del centro: giras hacia ese lado; arriba o abajo: subes o bajas**, más cuanto más lejos esté. La retícula fija del centro marca hacia dónde disparan los cañones.
+- **Controles en cabina:** el pilotaje va con el teclado y la puntería con el ratón.
+
+  | Entrada | Acción |
+  |---------|--------|
+  | W / S | Subir / bajar (al soltar, la nave se nivela) |
+  | A / D | Ladear y girar a izquierda / derecha |
+  | Doble toque de A / D (o ← / →) | Tonel |
+  | ↑ / ↓ (o X) | Acelerar / frenar; sin tocar, velocidad de crucero |
+  | Mayús / Espacio | Turbo |
+  | Ratón | **Punto de mira de los cañones**: disparan hacia él dentro de un cono de unos 25 grados alrededor del morro (círculo punteado). Fuera del cono, la mira se vuelve gris y los disparos salen por el borde del cono (cuadradito) |
+  | Mira sobre un enemigo | Lo **enfoca** (la mira se pone roja): pasa a ser tu blanco y los cañones apuntan solos a su punto de anticipación |
+  | Clic izquierdo / derecho | Láser / torpedo, como en cenital |
+
+- En el centro, la marca en forma de W indica el morro.
 - El horizonte se inclina en los virajes y gira con el tonel. Una escala de cabeceo marca la línea de nivel y cada 10 grados, y el altímetro muestra altitud, velocidad vertical y el aviso de techo o fondo de combate.
-- R fija el enemigo más cercano a la dirección del ratón. El blanco lleva corchetes, blocaje y rombo de anticipación como en cenital; si queda fuera de la vista, una flecha en el borde indica hacia qué lado girar.
+- R fija el enemigo que se ve más cerca del punto de mira. El blanco lleva corchetes, blocaje y rombo de anticipación como en cenital; si queda fuera de la vista, una flecha en el borde indica hacia qué lado girar.
 - Los objetivos se marcan con un rombo y su distancia, o con una flecha si están fuera de la vista. El radar y los paneles van en la consola.
 - Cada bando tiene su cabina: montantes de la cubierta y morro del caza en la Alianza, ventana octogonal con radios en el Imperio.
 - Al caer, la vista pasa a cenital para seguir a tus compañeros.
@@ -87,6 +100,7 @@ Con **V** pasas de la vista cenital a la de cabina y vuelves; se recuerda entre 
 - Los escudos absorben el daño primero y se regeneran 5 s después del último impacto.
 - Las naves imperiales no tienen escudos (salvo el TIE Advanced), pero tienen más casco, giran un 20 % más y sus láseres pegan más fuerte.
 - Los torpedos y las bombas están pensados para naves grandes: a un caza solo le quitan unos 40 puntos.
+- Los cañones **convergen**: todos apuntan al mismo punto, a la distancia del blanco, para que los de las puntas de las alas no pasen a los lados.
 
 ## Misiones
 

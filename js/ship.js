@@ -116,12 +116,17 @@ function fireLasers(s) {
   if (s.cd > 0 || s.energy < g.cost) return false;
   s.cd = g.cd; s.energy -= g.cost;
   const F = FAC[s.fac] || { laser: '#ff60ff', core: '#ffe0ff', gl: 'p' };
-  const cp = Math.cos(s.pitch), ca = Math.cos(s.a) * cp, sa = Math.sin(s.a) * cp;
-  const vz = vertAim(s, g.spd, Math.sin(s.pitch) * g.spd, s === player && OPTS.cockpit ? 0.1 : 0.5);
+  // en cabina los cañones del jugador siguen al punto de mira (gunDir)
+  const gd = s === player && OPTS.cockpit && s.gunDir, cp = Math.cos(s.pitch);
+  const ca = gd ? gd.x : Math.cos(s.a) * cp, sa = gd ? gd.y : Math.sin(s.a) * cp;
+  const vz = gd ? gd.z * g.spd : vertAim(s, g.spd, Math.sin(s.pitch) * g.spd, 0.5);
+  // convergencia: todos los cañones apuntan al mismo punto, a la distancia del blanco
+  const tg = s.focus || s.target || (s.ai && s.ai.tgt), cd = clamp(tg && tg.alive ? Math.hypot(tg.x - s.x, tg.y - s.y) : 350, 90, 800);
+  const cx = s.x + ca * cd, cy = s.y + sa * cd, cz = s.z + vz / g.spd * cd;
   for (let k = 0; k < t.link; k++) {
     const [lx, ly] = t.guns[s.gi % t.guns.length]; s.gi++;
-    const p = L2W(s, lx, ly);
-    shots.push({ x: p.x, y: p.y, z: s.z, px: p.x, py: p.y, vx: s.vx * 0.6 + ca * g.spd, vy: s.vy * 0.6 + sa * g.spd, vz: s.vz * 0.6 + vz, life: g.life, dmg: g.dmg, side: s.side, owner: s, col: F.laser, core: F.core, len: 9, w: s.t.id === 'bwing' ? 2 : 1 });
+    const p = L2W(s, lx, ly), dx = cx - p.x, dy = cy - p.y, dz = cz - s.z, dn = Math.hypot(dx, dy, dz) || 1;
+    shots.push({ x: p.x, y: p.y, z: s.z, px: p.x, py: p.y, vx: s.vx * 0.6 + dx / dn * g.spd, vy: s.vy * 0.6 + dy / dn * g.spd, vz: s.vz * 0.6 + dz / dn * g.spd, life: g.life, dmg: g.dmg, side: s.side, owner: s, col: F.laser, core: F.core, len: 9, w: s.t.id === 'bwing' ? 2 : 1 });
     addFx('glow', p.x, p.y, 7, 0.06, GL[F.gl], { z: s.z });
   }
   const v = vol(s.x, s.y) * (s === player ? 1 : 0.6); if (v > 0.05) (s.fac === 'imp' ? SFX.laserI : SFX.laserR)(v);
