@@ -152,6 +152,7 @@ function ckEdge(wx, wy, wz, col, label) {
 function ckHUD() {
   const p = player, cx = W / 2, cy = CKh;
   // escala de cabeceo: línea de nivel y marcas cada 10 grados, inclinadas con el alabeo
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H - 86); ctx.clip();
   ctx.strokeStyle = 'rgba(120,200,160,0.45)'; ctx.lineWidth = 1;
   for (let k = -6; k <= 6; k++) {
     const e = k * 0.1745 - p.pitch; if (Math.abs(e) > 0.6) continue;
@@ -159,6 +160,7 @@ function ckHUD() {
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
     if (k) text(String(Math.abs(k * 10)), d.x + 4, d.y - 2, 'rgba(120,200,160,0.7)', 1, 'left', null);
   }
+  ctx.restore();
   // retícula fija: hacia donde disparan los cañones
   ctx.strokeStyle = 'rgba(160,220,255,0.8)';
   ctx.beginPath(); ctx.moveTo(cx - 14, cy); ctx.lineTo(cx - 5, cy); ctx.moveTo(cx + 5, cy); ctx.lineTo(cx + 14, cy); ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy - 4); ctx.moveTo(cx, cy + 4); ctx.lineTo(cx, cy + 10); ctx.stroke();
