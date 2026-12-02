@@ -50,7 +50,7 @@ const UW = 480, UH = 270;           // caja fija para menús y hangar
 const scr = document.getElementById('screen');
 const dctx = scr.getContext('2d');
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-const game = mk(W, H), ctx = game.getContext('2d');
+const game = mk(W, H); let ctx = game.getContext('2d');
 const bloomC = mk(W / 2, H / 2), bctx = bloomC.getContext('2d');
 const chR = mk(W, H), chG = mk(W, H), chB = mk(W, H);
 const noiseC = mk(128, 128), nctx = noiseC.getContext('2d');

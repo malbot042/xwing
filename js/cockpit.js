@@ -175,7 +175,7 @@ function ckDrawPlayer(q, p) {
 }
 
 // ---------- HUD de la vista trasera ----------
-function ckOnScreen(q) { return q && q.x > 8 && q.x < W - 8 && q.y > 8 && q.y < H - 70; }
+function ckOnScreen(q) { return q && q.x > 8 && q.x < W - 8 && q.y > 8 && q.y < H - PANEL_H; }
 function ckMarker(q, col, label, wx, wy) {
   const d = Math.round(Math.hypot(wx - player.x, wy - player.y) / 10);
   ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(q.x, q.y - 4); ctx.lineTo(q.x + 4, q.y); ctx.lineTo(q.x, q.y + 4); ctx.lineTo(q.x - 4, q.y); ctx.closePath(); ctx.stroke();
@@ -185,15 +185,15 @@ function ckMarker(q, col, label, wx, wy) {
 function ckEdge(wx, wy, wz, col, label) {
   const v = ckView(wx, wy, wz); let dx = v.l, dy = -v.u;
   if (v.f < 0 && Math.hypot(dx, dy) < 1) dy = 1;
-  const a = Math.atan2(dy, dx) + CKr, rx = W * 0.44, ry = (H - 74) * 0.42, cx = W / 2, cy = (H - 70) / 2 + 4;
+  const a = Math.atan2(dy, dx) + CKr, rx = W * 0.44, ry = (H - PANEL_H - 4) * 0.42, cx = W / 2, cy = (H - PANEL_H) / 2 + 4;
   const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
   ctx.save(); ctx.translate(x, y); ctx.rotate(a); P([[6, 0], [-3, -5], [-3, 5]], col); ctx.restore();
-  text((label ? label + ' ' : '') + Math.round(Math.hypot(wx - player.x, wy - player.y) / 10) + 'M', clamp(x - Math.cos(a) * 20, 24, W - 24), clamp(y - Math.sin(a) * 12 - 2, 10, H - 80), col, 1, 'center');
+  text((label ? label + ' ' : '') + Math.round(Math.hypot(wx - player.x, wy - player.y) / 10) + 'M', clamp(x - Math.cos(a) * 20, 24, W - 24), clamp(y - Math.sin(a) * 12 - 2, 10, H - PANEL_H - 10), col, 1, 'center');
 }
 function ckHUD() {
   const p = player, cx = W / 2, cy = CKh, live = p.alive;
   // escala de cabeceo: línea de nivel y marcas cada 10 grados, inclinadas con el alabeo
-  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H - 70); ctx.clip();
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H - PANEL_H); ctx.clip();
   ctx.strokeStyle = 'rgba(120,200,160,0.45)'; ctx.lineWidth = 1;
   const az = CAM.a + (Math.cos(CAM.vp) < 0 ? Math.PI : 0);   // rumbo hacia el que mira de verdad la cámara
   for (let k = -6; k <= 6; k++) {
@@ -224,6 +224,7 @@ function ckHUD() {
     if (ckOnScreen(q)) {
       const r = Math.max(6, (t.kind === 'cap' ? 18 : t.t.r * CK.big) * q.s) + 3, dz = Math.round((tz - p.z) / 10);
       drawBrackets(q.x, q.y, r + (1 - p.lock) * 10, col);
+      text(trunc(t.kind === 'cap' ? t.name : t.t.name, 22), q.x, q.y - r - (1 - p.lock) * 10 - 9, col, 1, 'center');
       if (p.lock > 0 && !p.locked) { ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(q.x, q.y, r + 6, -Math.PI / 2, -Math.PI / 2 + p.lock * 6.283); ctx.stroke(); }
       text((p.locked ? 'BLOCADO ' : '') + Math.round(dist(p, t) / 10) + 'M' + (Math.abs(dz) > 2 ? (dz > 0 ? ' ^' : ' V') + Math.abs(dz) : ''), q.x, q.y + r + 4, col, 1, 'center');
       if (t.kind === 'ship') { const lp = leadPoint(p, t, p.t.gun.spd), lq = ckPt(lp.x, lp.y, tz + (t.vz || 0) * lp.d / p.t.gun.spd); if (lq) { ctx.strokeStyle = '#ffd23a'; ctx.beginPath(); ctx.moveTo(lq.x, lq.y - 3); ctx.lineTo(lq.x + 3, lq.y); ctx.lineTo(lq.x, lq.y + 3); ctx.lineTo(lq.x - 3, lq.y); ctx.closePath(); ctx.stroke(); } }

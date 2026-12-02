@@ -153,7 +153,7 @@ function fireLasers(s) {
   const tg = s.focus || s.target || (s.ai && s.ai.tgt), cd = clamp(tg && tg.alive ? Math.hypot(tg.x - s.x, tg.y - s.y) : 350, 90, 800);
   const cx = s.x + ca * cd, cy = s.y + sa * cd, cz = s.z + vz / g.spd * cd;
   for (let k = 0; k < t.link; k++) {
-    const [lx, ly] = t.guns[s.gi % t.guns.length]; s.gi++;
+    const gi = s.gi % t.guns.length, [lx, ly] = t.guns[gi]; s.gi++; (s.gunT || (s.gunT = []))[gi] = G.t;
     const p = L2W(s, lx, ly), dx = cx - p.x, dy = cy - p.y, dz = cz - s.z, dn = Math.hypot(dx, dy, dz) || 1;
     shots.push({ x: p.x, y: p.y, z: s.z, px: p.x, py: p.y, vx: s.vx * 0.6 + dx / dn * g.spd, vy: s.vy * 0.6 + dy / dn * g.spd, vz: s.vz * 0.6 + dz / dn * g.spd, life: g.life, dmg: g.dmg, side: s.side, owner: s, col: F.laser, core: F.core, len: 9, w: s.t.id === 'bwing' ? 2 : 1 });
     addFx('glow', p.x, p.y, 7, 0.06, GL[F.gl], { z: s.z });
@@ -214,12 +214,18 @@ function damage(e, dmg, x, y, src, sub) {
   if (e.kind === 'ship') {
     e.hitT = G.t; e.lastAtk = src && src.alive ? src : e.lastAtk;
     if (e.ai && src && src.kind === 'ship' && Math.random() < 0.35) e.ai.threat = src;
+    // impacto en coordenadas de la nave (morro hacia +x): para marcarlo en el panel
+    let hx = x - e.x, hy = y - e.y; if (!(Math.hypot(hx, hy) > 1)) { const r = rand(0, 6.283); hx = Math.cos(r); hy = Math.sin(r); }
+    const ca = Math.cos(-e.a), sa = Math.sin(-e.a), lx = hx * ca - hy * sa, ly = hx * sa + hy * ca, ld = Math.hypot(lx, ly), lk = Math.min(1, e.t.r * 0.75 / ld);
+    const hit = { a: Math.atan2(ly, lx), x: lx * lk, y: ly * lk, t: G.t, sh: e.shield > 0, hull: false };
+    (e.hits || (e.hits = [])).push(hit); if (e.hits.length > 8) e.hits.shift();
     if (e.shield > 0) {
       const a = Math.min(e.shield, dmg); e.shield -= a; dmg -= a; e.shFlash = 1; e.shA = Math.atan2(y - e.y, x - e.x);
       if (e === player) SFX.shield();
     }
     if (dmg > 0) {
       e.hull -= dmg; e.flash = 1; spark(x, y, '#ffd080', 4, 120, e.z);
+      hit.hull = true; (e.scars || (e.scars = [])).push({ x: hit.x, y: hit.y, t: G.t, d: dmg }); if (e.scars.length > 14) e.scars.shift();
       if (e.god && e.hull < 1) e.hull = 1;
       if (e === player) { SFX.hurt(); G.hurt = Math.min(1, G.hurt + dmg / 40); G.shake = Math.max(G.shake, 3); }
     }

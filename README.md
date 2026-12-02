@@ -46,16 +46,19 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 
 ## Panel de mando
 
-Toda la información va en una franja baja en la parte inferior; arriba solo quedan los mensajes de radio y los avisos.
+Un salpicadero metálico en la parte inferior, con pantallas empotradas (marco biselado, cristal con líneas de barrido); arriba solo quedan los mensajes de radio y los avisos.
 
-| Sección | Qué muestra |
-|---------|-------------|
-| NAVE | Modelo y derribos; escudo (ES), casco (CA) y energía (EN) con barra y valor; velocidad y TURBO; altitud, velocidad vertical (^ sube, V baja) y posición en la capa de combate (en rojo cerca del techo o del fondo) |
-| ARMAS | Láser (cuántos cañones por disparo y luz verde si está listo); torpedos, misiles o bombas que quedan, con la casilla que se recarga llenándose; estado del blocaje; tonel disponible y orden de la escuadra (ATQ, CUB, LIB) |
-| RADAR | Contactos alrededor con el morro hacia arriba |
+| Pantalla | Qué muestra |
+|----------|-------------|
+| NAVE | **Esquema de tu nave** con el morro arriba, teñido de azul a naranja y rojo según el casco. Alrededor, el **anillo de escudos** en 16 sectores, más tenue cuanto más bajo está el escudo. **Cada impacto se marca:** el sector del escudo que lo para se ilumina en blanco, un golpe en el casco deja una flecha roja desde ese lado y una marca en el punto exacto (las recientes parpadean y luego quedan como quemaduras). Abajo, el último impacto (ESC. PROA, CASCO BABOR...) o el escudo y el casco en %. Las luces de los cañones se encienden en verde si están listos y en blanco al disparar |
+| SISTEMAS | Velocímetro de aguja (marca amarilla en la velocidad de crucero, blanco con turbo); columnas de segmentos de escudo (E), casco (C) y energía (N); altímetro de cinta con techo y fondo en rojo, tu altura (flecha) y la del blanco (cuadradito); altitud y velocidad vertical |
+| ARMAS | Condensadores de cada cañón láser cargándose; tubos de torpedos de fotones, con el que se está recargando llenándose; luz del tonel y orden de la escuadra |
+| RADAR | Contactos alrededor con el morro hacia arriba (punto arriba o abajo si están a otra altura) |
 | MAPA | 14 km alrededor, norte arriba, con naves capitales y objetivos. N lo oculta (en pantallas estrechas se oculta solo) |
-| BLANCO | Nombre, distancia y altura relativa, aviso TE ATACA, escudo y casco; en naves grandes, generadores o torretas; y la barra de blocaje. Sin blanco, recuerda R, Q y E |
-| MISIÓN | Modo o misión y tiempo, objetivos y recuento de aliados y enemigos |
+| BLANCO | **Monitor con la imagen del blanco**, girada según su rumbo respecto al tuyo: cazas con su anillo de escudos y sus impactos; naves capitales en alambre con generadores (círculos) y torretas. Corchetes y arco de blocaje. Al lado: nombre, tipo, distancia, altura relativa, escudo y casco en segmentos, TE ATACA o IMPACTO, generadores, estado del blocaje. Sin blanco, nieve («SIN SEÑAL») y las teclas R, Q y E |
+| MISIÓN | Modo o misión, reloj, objetivos y fuerzas (un cuadradito por nave aliada y enemiga) |
+
+En la vista, el blanco lleva además su nombre sobre los corchetes.
 
 ## Vuelo
 
