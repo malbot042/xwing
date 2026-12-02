@@ -49,10 +49,18 @@ function startGame() {
 // ---------- control del jugador ----------
 function controlPlayer(dt) {
   const p = player, I = p.in, wm = worldMouse();
-  // cabina: el ratón a izquierda o derecha del centro marca cuánto giras
-  if (OPTS.cockpit) I.aim = p.a + clamp(pad && Math.abs(pad.ax) > 0.2 ? pad.ax : (mouse.x - W / 2) / (W * 0.4), -1, 1) * 1.3;
-  else if (pad && (Math.abs(pad.ax) + Math.abs(pad.ay) > 0.3)) I.aim = Math.atan2(pad.ay, pad.ax);
-  else if (Math.hypot(wm.x - p.x, wm.y - p.y) > 6) I.aim = Math.atan2(wm.y - p.y, wm.x - p.x);
+  // cabina: el ratón a izquierda o derecha del centro marca cuánto giras, arriba o abajo cuánto subes o bajas
+  I.pitch = null;
+  if (OPTS.cockpit) {
+    I.aim = p.a + clamp(pad && Math.abs(pad.ax) > 0.2 ? pad.ax : (mouse.x - W / 2) / (W * 0.4), -1, 1) * 1.3;
+    I.pitch = clamp(pad && Math.abs(pad.ay) > 0.2 ? -pad.ay : -(mouse.y - Math.round(H * 0.44)) / (H * 0.3), -1, 1);
+  }
+  // vista cenital: la altitud se ajusta sola hacia el blanco o el siguiente objetivo
+  else {
+    const w = G.waypts.find(w => w.z != null); I.tz = p.target && p.target.alive ? zOf(p.target) + (p.target.kind === 'cap' ? 40 : 0) : w ? w.z : p.z * 0.98;
+    if (pad && (Math.abs(pad.ax) + Math.abs(pad.ay) > 0.3)) I.aim = Math.atan2(pad.ay, pad.ax);
+    else if (Math.hypot(wm.x - p.x, wm.y - p.y) > 6) I.aim = Math.atan2(wm.y - p.y, wm.x - p.x);
+  }
   I.th = (K('w') || K('arrowup') ? 1 : 0) - (K('s') || K('arrowdown') ? 1 : 0);
   // A / D: tonel lateral (esquiva)
   if (pressed.a || pressed.arrowleft) I.roll = -1; else if (pressed.d || pressed.arrowright) I.roll = 1;
@@ -107,7 +115,7 @@ function updateGame(dt) {
   for (const e of ents) if (e.alive && e.kind === 'cap') updateCap(e, dt);
   collide(dt); updateShots(dt); updateTorps(dt); updateRocks(dt); updateParts(dt);
   ents = ents.filter(e => e.alive || e === player);
-  for (const p of pickups) { p.a += dt; if (!p.got && player && player.alive && Math.hypot(p.x - player.x, p.y - player.y) < 22) { p.got = true; SFX.pickup(); if (G.impl.onPickup) G.impl.onPickup(p); } }
+  for (const p of pickups) { p.a += dt; if (!p.got && player && player.alive && Math.hypot(p.x - player.x, p.y - player.y) < 22 && (!OPTS.cockpit || Math.abs(p.z - player.z) < 30)) { p.got = true; SFX.pickup(); if (G.impl.onPickup) G.impl.onPickup(p); } }
   G.impl.update(dt);
   // cámara: sigue a la nave (o al compañero que se observa) y se adelanta hacia la mira
   const f = player && player.alive ? player : G.spectate && G.spectate.alive ? G.spectate : null;
@@ -170,7 +178,7 @@ const MODES_IMPL = {
     },
     course() {
       gates = []; let x = 0, y = -600, a = -Math.PI / 2;
-      for (let i = 0; i < 10; i++) { gates.push({ x, y, r: 46, i }); a += rand(-0.9, 0.9); const d = rand(450, 650); x += Math.cos(a) * d; y += Math.sin(a) * d; }
+      for (let i = 0; i < 10; i++) { gates.push({ x, y, z: i ? rand(-160, 160) : 0, r: 46, i }); a += rand(-0.9, 0.9); const d = rand(450, 650); x += Math.cos(a) * d; y += Math.sin(a) * d; }
       this.gi = 0; this.gT = 0; this.best = store.get('gates', 0);
     },
     update(dt) {
@@ -182,13 +190,13 @@ const MODES_IMPL = {
       if (pressed.g) { this.course(); toast('CIRCUITO REINICIADO'); }
       const g = gates[this.gi];
       if (this.gi > 0) this.gT += dt;
-      if (g && Math.hypot(p.x - g.x, p.y - g.y) < g.r) {
+      if (g && Math.hypot(p.x - g.x, p.y - g.y) < g.r && (!OPTS.cockpit || Math.abs(p.z - g.z) < g.r)) {
         this.gi++; SFX.gate();
         if (this.gi >= gates.length) { const t = this.gT; banner('CIRCUITO COMPLETADO', t.toFixed(1) + ' S' + (!this.best || t < this.best ? ' · NUEVO RECORD' : ''), '#7dff3a'); if (!this.best || t < this.best) { this.best = t; store.set('gates', t); } this.course(); }
       }
       if (alive(1).length === 0 && !ents.some(e => e.alive && e.t && e.t.id === 'drone')) this.targets();
       G.objs = [g ? 'ANILLO ' + (this.gi + 1) + '/' + gates.length + (this.gi ? '  ' + this.gT.toFixed(1) + ' S' : '') : '', this.best ? 'RECORD ' + this.best.toFixed(1) + ' S' : '', 'DIANAS: T NUEVAS · O ' + (this.armed ? 'ARMADAS' : 'DESARMADAS') + ' · G CIRCUITO'];
-      G.waypts = g ? [{ x: g.x, y: g.y, col: '#ffd23a', label: 'ANILLO' }] : [];
+      G.waypts = g ? [{ x: g.x, y: g.y, z: g.z, col: '#ffd23a', label: 'ANILLO' }] : [];
     },
   },
 
@@ -348,9 +356,9 @@ const MISSION_IMPL = {
   },
   salvage: {
     setup() {
-      const f = { x: 3200, y: rand(-800, 800), r: 1700 }; G.field = f; G.rockMul = 1; this.exit = { x: -400, y: 0 }; G.clear = [{ x: 0, y: 0, r: 600 }];
+      const f = { x: 3200, y: rand(-800, 800), r: 1700 }; G.field = f; G.rockMul = 1; this.exit = { x: -400, y: 0, z: 0 }; G.clear = [{ x: 0, y: 0, r: 600 }];
       makePlayer(0, 0, 0); wingmen(2, 0, 0, 0);
-      for (let i = 0; i < 5; i++) { const a = rand(0, 6.283), d = rand(300, f.r * 0.85); pickups.push({ x: f.x + Math.cos(a) * d, y: f.y + Math.sin(a) * d, a: 0, got: false, kind: 'data' }); }
+      for (let i = 0; i < 5; i++) { const a = rand(0, 6.283), d = rand(300, f.r * 0.85); pickups.push({ x: f.x + Math.cos(a) * d, y: f.y + Math.sin(a) * d, z: rand(-150, 150), a: 0, got: false, kind: 'data' }); }
       // los contenedores no pueden quedar dentro de un asteroide: se despejan sus celdas
       for (const p of pickups) G.clear.push({ x: p.x, y: p.y, r: 10 });
       this.got = 0; this.wT = 25; this.hunters = 0;
@@ -362,7 +370,7 @@ const MISSION_IMPL = {
       const left = pickups.filter(p => !p.got);
       if (!G.over && this.got >= 5 && Math.hypot(player.x - this.exit.x, player.y - this.exit.y) < 160) { SFX.hyper(); endGame(true, 'DATOS RECUPERADOS'); }
       G.objs = ['CONTENEDORES ' + this.got + '/5', this.got >= 5 ? 'VUELVE AL PUNTO DE SALTO' : 'PASA POR ENCIMA PARA RECOGERLOS'];
-      G.waypts = this.got >= 5 ? [{ x: this.exit.x, y: this.exit.y, col: '#7fe6ff', label: 'SALTO' }] : left.map(p => ({ x: p.x, y: p.y, col: '#ffd23a', label: 'DATOS' }));
+      G.waypts = this.got >= 5 ? [{ x: this.exit.x, y: this.exit.y, col: '#7fe6ff', label: 'SALTO' }] : left.map(p => ({ x: p.x, y: p.y, z: p.z, col: '#ffd23a', label: 'DATOS' }));
     },
     onPickup() { this.got++; toast('CONTENEDOR ' + this.got + '/5'); if (this.got === 5) radio('CONTROL', 'TODOS LOS DATOS A BORDO. VUELVE AL PUNTO DE SALTO.', '#7dff3a'); },
   },

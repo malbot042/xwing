@@ -42,12 +42,12 @@ function avoid(s, aim) {
   // anticipa la posición y se aparta de asteroides y naves capitales
   const look = 0.9, px = s.x + s.vx * look, py = s.y + s.vy * look;
   for (const r of rocks) {
-    if (Math.abs(r.x - px) > r.r + 120 || Math.abs(r.y - py) > r.r + 120) continue;
+    if (Math.abs(r.x - px) > r.r + 120 || Math.abs(r.y - py) > r.r + 120 || Math.abs(r.z - s.z) > r.r + s.t.r + 15) continue;
     const d = segDist(r.x, r.y, s.x, s.y, px, py);
     if (d < r.r + s.t.r + 18) { const away = Math.atan2(s.y - r.y, s.x - r.x), side = wrap(aim - away) > 0 ? 1 : -1; return away + side * 1.1; }
   }
   for (const c of ents) {
-    if (c.kind !== 'cap' || !c.alive || Math.hypot(c.x - px, c.y - py) > c.R + 100) continue;
+    if (c.kind !== 'cap' || !c.alive || Math.hypot(c.x - px, c.y - py) > c.R + 100 || s.z > 30 || s.z < -capH(c) - 30) continue;
     const l = W2L(c, px, py), n = polyNearest(c.c.poly, l.x, l.y);
     if (polyIn(c.c.poly, l.x, l.y) || n.d < 50) { const w = L2W(c, n.x, n.y), away = Math.atan2(s.y - w.y, s.x - w.x); return polyIn(c.c.poly, l.x, l.y) ? away : wrap(away + (wrap(aim - away) > 0 ? 0.9 : -0.9)); }
   }
@@ -55,7 +55,7 @@ function avoid(s, aim) {
 }
 function aiShip(s, dt) {
   const ai = s.ai, I = s.in, sk = skillOf(s), t = s.t;
-  I.fire = false; I.torp = false; I.st = 0; I.boost = false; I.spd = null;
+  I.fire = false; I.torp = false; I.st = 0; I.boost = false; I.spd = null; I.pitch = null; I.tz = s.z;
   ai.t -= dt; ai.rt -= dt; ai.torpT = (ai.torpT == null ? rand(6, 14) : ai.torpT) - dt;
   ai.wob = (ai.wob || 0) + dt * rand(0.5, 1.5);
   // dianas de entrenamiento
@@ -74,6 +74,7 @@ function aiShip(s, dt) {
   if (lead && ai.order !== 'attack' && (!tg || dist(tg, lead) > 1700) && !(ai.role === 'bomber' && tg && tg.kind === 'cap')) {
     const k = ai.slot || 0, o = SLOTS[k % SLOTS.length], fp = L2W(lead, o[0], o[1]);
     const d = Math.hypot(fp.x - s.x, fp.y - s.y);
+    I.tz = lead.z;
     if (d > 70) { I.aim = Math.atan2(fp.y - s.y, fp.x - s.x); I.th = clamp(d / 220, 0.2, 1); I.boost = d > 500; }
     else { I.aim = lead.a; const ahead = (fp.x - s.x) * Math.cos(lead.a) + (fp.y - s.y) * Math.sin(lead.a); I.spd = Math.hypot(lead.vx, lead.vy) + clamp(ahead * 1.5, -60, 60); }
     I.aim = avoid(s, I.aim); return;
@@ -81,6 +82,7 @@ function aiShip(s, dt) {
   if (!tg) {
     // sin blancos: hacia su punto de reunión o deriva
     const home = ai.home || (ai.guard && ai.guard.alive ? ai.guard : null);
+    I.tz = s.z * 0.98;
     if (home && Math.hypot(home.x - s.x, home.y - s.y) > 300) { I.aim = Math.atan2(home.y - s.y, home.x - s.x); I.th = 0.8; }
     else { I.aim = s.a + 0.4; I.th = 0.5; }
     I.aim = avoid(s, I.aim); return;
@@ -89,26 +91,28 @@ function aiShip(s, dt) {
   const lp = leadPoint(s, tg, gspd), d = lp.d, isCap = tg.kind === 'cap';
   const err = Math.sin(ai.wob * 2.3 + ai.off * 9) * sk.aim * 1.6;
   let aim = Math.atan2(lp.y - s.y, lp.x - s.x) + err;
+  // altitud: busca la del blanco (sobre la cubierta si es una nave grande)
+  I.tz = isCap ? 40 : zOf(tg) + (tg.vz || 0) * Math.min(d / gspd, 1.5) + err * 120;
   // reacciona a los impactos
   if (G.t - s.hitT < 0.25 && ai.st === 'pursue' && Math.random() < 0.25 * sk.react && !isCap) { ai.st = 'evade'; ai.t = rand(0.8, 1.6); ai.ev = Math.random() < 0.5 ? 1 : -1; if (Math.random() < 0.5) I.roll = ai.ev; }
   if (ai.st === 'pursue') {
     I.th = 1; I.boost = d > 900 && s.energy > 50;
     const close = isCap ? 260 : 95 + ai.off * 30;
-    if (d < close && (isCap || Math.random() < dt * 3)) { ai.st = 'break'; ai.t = isCap ? rand(2.2, 3.2) : rand(0.7, 1.4); ai.ba = s.a + (Math.random() < 0.5 ? 1 : -1) * rand(1.2, 2.2); }
+    if (d < close && (isCap || Math.random() < dt * 3)) { ai.st = 'break'; ai.t = isCap ? rand(2.2, 3.2) : rand(0.7, 1.4); ai.ba = s.a + (Math.random() < 0.5 ? 1 : -1) * rand(1.2, 2.2); ai.bz = clamp(s.z + rand(-1, 1) * 220, -ZMAX + 60, ZMAX - 60); }
     // si el blanco está más cerca que el láser y casi de cara, reduce para no pasarse
     if (!isCap && d < 220 && Math.abs(wrap(aim - s.a)) < 0.4) I.th = -0.4;
   } else if (ai.st === 'break') {
-    aim = ai.ba; I.th = 1; I.boost = s.energy > 30;
+    aim = ai.ba; I.th = 1; I.boost = s.energy > 30; I.tz = isCap ? 120 : ai.bz;
     if (ai.t <= 0) ai.st = 'pursue';
   } else if (ai.st === 'evade') {
     const src = ai.threat && ai.threat.alive ? ai.threat : tg;
-    aim = Math.atan2(s.y - src.y, s.x - src.x) + ai.ev * (0.9 + Math.sin(G.t * 5 + ai.off) * 0.6); I.th = 1; I.boost = s.energy > 25;
+    aim = Math.atan2(s.y - src.y, s.x - src.x) + ai.ev * (0.9 + Math.sin(G.t * 5 + ai.off) * 0.6); I.th = 1; I.boost = s.energy > 25; I.tz = clamp(s.z + ai.ev * 200, -ZMAX, ZMAX);
     if (ai.t <= 0) ai.st = 'pursue';
   }
   I.aim = avoid(s, aim);
   // disparo
   const off = Math.abs(wrap(Math.atan2(lp.y - s.y, lp.x - s.x) - s.a)), tol = 0.06 + Math.atan2(isCap ? 60 : tg.t.r, Math.max(d, 1));
-  if (ai.st !== 'break' && d < range && off < tol + sk.aim * 0.5 && Math.random() < sk.fire && s.energy > 25) I.fire = true;
+  if (ai.st !== 'break' && d < range && off < tol + sk.aim * 0.5 && Math.abs(zOf(tg) - s.z) < d * 0.5 + 20 && Math.random() < sk.fire && s.energy > 25) I.fire = true;
   if (I.fire) fireLasers(s);
   // torpedos: los bombarderos contra naves grandes; los cazas, de vez en cuando
   updateLock(s, dt);

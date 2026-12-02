@@ -142,6 +142,8 @@ const SHIP_DRAW = {
 function drawShip(s) {
   const x = SX(s.x), y = SY(s.y); if (x < -40 || y < -40 || x > W + 40 || y > H + 40) return;
   ctx.save(); ctx.translate(x, y);
+  // altitud: más arriba se ve más grande, más abajo más pequeña
+  const ka = clamp(1 + (s.z || 0) / 900, 0.6, 1.45); ctx.scale(ka, ka);
   // sombra / halo de bando para distinguir amigos y enemigos
   if (s !== player && s.t.id !== 'drone') { ctx.globalAlpha = 0.18; C(0, 0, s.t.r + 4, s.side === 0 ? '#3a8aff' : '#ff3a2a'); ctx.globalAlpha = 1; }
   ctx.rotate(s.a);
@@ -244,6 +246,9 @@ function drawWorld() {
     glow(GL.y, x, y, 16 + Math.sin(G.t * 4) * 3, 0.6);
     ctx.save(); ctx.translate(x, y); ctx.rotate(p.a); R(-5, -4, 10, 8, '#c8a848'); R(-5, -1, 10, 2, '#6a5a2a'); ctx.restore();
   }
+  // lo que vuela por debajo de las naves grandes queda tapado por ellas
+  const ships = ents.filter(e => e.alive && e.kind === 'ship').sort((a, b) => a.z - b.z);
+  for (const e of ships) if (e.z < -25) drawShip(e);
   for (const e of ents) if (e.alive && e.kind === 'cap') drawCap(e);
   drawRocks();
   // partículas de fondo (humo) y estelas
@@ -253,7 +258,7 @@ function drawWorld() {
     const x = SX(t.x), y = SY(t.y); glow(GL[t.d.gl], x, y, 9, 0.9);
     ctx.save(); ctx.translate(x, y); ctx.rotate(t.a); R(-3, -1, 6, 2, '#fff'); ctx.restore();
   }
-  for (const e of ents) if (e.alive && e.kind === 'ship') drawShip(e);
+  for (const e of ships) if (e.z >= -25) drawShip(e);
   // láseres
   ctx.globalCompositeOperation = 'lighter';
   for (const s of shots) {
@@ -296,7 +301,7 @@ function drawRadar(cx, cy, R0) {
   const cr = Math.cos(rot), sr = Math.sin(rot);
   const blip = (wx, wy, col, s) => { const dx = (wx - p.x) / range * R0, dy = (wy - p.y) / range * R0; let x = dx * cr - dy * sr, y = dx * sr + dy * cr; const d = Math.hypot(x, y); if (d > R0) { x *= R0 / d; y *= R0 / d; ctx.globalAlpha = 0.5; } ctx.fillStyle = col; ctx.fillRect(Math.round(cx + x - s / 2), Math.round(cy + y - s / 2), s, s); ctx.globalAlpha = 1; };
   for (const r of rocks) if (Math.abs(r.x - p.x) < range && Math.abs(r.y - p.y) < range) blip(r.x, r.y, '#4a4640', r.r > 30 ? 2 : 1);
-  for (const e of ents) if (e.alive && e !== p) blip(e.x, e.y, e.kind === 'ship' && e.t.id === 'drone' ? '#ffb040' : sideCol(e), e.kind === 'cap' ? 4 : 2);
+  for (const e of ents) if (e.alive && e !== p) { blip(e.x, e.y, e.kind === 'ship' && e.t.id === 'drone' ? '#ffb040' : sideCol(e), e.kind === 'cap' ? 4 : 2); if (e.kind === 'ship' && Math.abs(e.z - p.z) > 80) { const dx = (e.x - p.x) / range * R0, dy = (e.y - p.y) / range * R0, x = dx * cr - dy * sr, y = dx * sr + dy * cr; if (Math.hypot(x, y) < R0) { ctx.fillStyle = '#c8d0e0'; ctx.fillRect(Math.round(cx + x), Math.round(cy + y) + (e.z > p.z ? -3 : 2), 1, 1); } } }
   for (const t of torps) blip(t.x, t.y, '#ffffff', 1);
   for (const w of G.waypts) if (!w.ent) blip(w.x, w.y, w.col, 3);
   if (p.target && p.target.alive) { ctx.globalAlpha = (G.t * 4 | 0) % 2 ? 1 : 0.4; blip(p.target.x, p.target.y, '#ffd23a', 3); ctx.globalAlpha = 1; }
@@ -374,7 +379,7 @@ function drawHUD(ck) {
   if (p.t.shield) { text('ESCUDO', bx + 5, yy, '#7fd0ff'); bar(bx + 40, yy, 104, 5, p.shield / p.t.shield, '#5ab0ff'); yy += 9; }
   const hf = p.hull / p.maxHull; text('CASCO', bx + 5, yy, '#c8d0e0'); bar(bx + 40, yy, 104, 5, hf, hf > 0.5 ? '#7dff3a' : hf > 0.25 ? '#ffd23a' : (G.t * 4 | 0) % 2 ? '#ff4a3a' : '#802020'); yy += 9;
   text('ENERGIA', bx + 5, yy, '#ffe080'); bar(bx + 40, yy, 104, 5, p.energy / 100, p.boost ? '#ffffff' : '#ffd23a'); yy += 9;
-  const sp = Math.hypot(p.vx, p.vy); text('VEL ' + Math.round(sp) + (p.boost ? ' TURBO' : ''), bx + 5, yy, p.boost ? '#ffffff' : '#8a9ab0'); text('DERRIBOS ' + p.kills, bx + 145, yy, '#8a9ab0', 1, 'right');
+  const sp = Math.hypot(p.vx, p.vy, p.vz); text('VEL ' + Math.round(sp) + (p.boost ? ' TURBO' : '') + ' · ALT ' + (p.z > 0 ? '+' : '') + Math.round(p.z / 10), bx + 5, yy, p.boost ? '#ffffff' : '#8a9ab0'); text('DERRIBOS ' + p.kills, bx + 145, yy, '#8a9ab0', 1, 'right');
   // panel de armas y blanco
   const rx = W - 156, ry = H - 62; box(rx, ry, 150, 56);
   const td = TORP[p.t.torp];
@@ -382,7 +387,8 @@ function drawHUD(ck) {
   const t = p.target;
   if (t && t.alive) {
     const d = Math.round(dist(p, t) / 10);
-    text((t.kind === 'cap' ? t.name : t.t.name) + ' ' + d + 'M', rx + 5, ry + 14, '#ffd23a');
+    const dz = Math.round((zOf(t) - p.z) / 10);
+    text((t.kind === 'cap' ? t.name : t.t.name) + ' ' + d + 'M' + (Math.abs(dz) > 2 ? (dz > 0 ? ' ^' : ' V') + Math.abs(dz) : ''), rx + 5, ry + 14, '#ffd23a');
     if (t.kind === 'ship') { if (t.t.shield) { bar(rx + 5, ry + 23, 140, 4, t.shield / t.t.shield, '#5ab0ff'); } bar(rx + 5, ry + 29, 140, 4, t.hull / t.maxHull, '#ff6a3a'); }
     else { bar(rx + 5, ry + 23, 140, 4, t.hull / t.max, '#ff6a3a'); if (t.gens.length) text('GENERADORES ' + t.gens.filter(g => g.hp > 0).length + '/' + t.gens.length, rx + 5, ry + 29, genAlive(t) ? '#7fd0ff' : '#6a7a8a'); }
     text(p.locked ? 'BLOCADO' : p.lock > 0 ? 'BLOCANDO ' + Math.round(p.lock * 100) + '%' : 'SIN BLOCAJE', rx + 5, ry + 38, p.locked ? '#ff4a3a' : '#8a9ab0');

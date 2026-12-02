@@ -28,7 +28,7 @@ let rocks = [];                       // activos (los de las celdas cercanas + f
 const cells = new Map();              // clave → rocas de esa celda
 function rockPoly(rng, r) { const n = 9 + (r > 30 ? 3 : 0), p = []; for (let i = 0; i < n; i++) { const a = i / n * 6.283, k = 0.72 + rng() * 0.32; p.push([Math.cos(a) * r * k, Math.sin(a) * r * k]); } return p; }
 function makeRock(x, y, r, rng, key, id) {
-  return { x, y, r, vx: 0, vy: 0, a: rng() * 6.28, va: (rng() - 0.5) * 0.6, hp: r * r * 0.12, poly: rockPoly(rng, r), shade: 0.75 + rng() * 0.4, key, id, hit: 0 };
+  return { x, y, z: (hash(x | 0, y | 0) - 0.5) * 2 * (ZMAX - 40), r, vx: 0, vy: 0, a: rng() * 6.28, va: (rng() - 0.5) * 0.6, hp: r * r * 0.12, poly: rockPoly(rng, r), shade: 0.75 + rng() * 0.4, key, id, hit: 0 };
 }
 function rockDensityAt(cx, cy) {
   if (G.rockMul === 0) return 0;
@@ -63,37 +63,37 @@ function updateRocks(dt) {
   for (const r of rocks) { r.a += r.va * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.vx *= 1 - 0.2 * dt; r.vy *= 1 - 0.2 * dt; r.hit = Math.max(0, r.hit - dt * 4); }
 }
 function hitRock(r, dmg, x, y) {
-  r.hp -= dmg; r.hit = 1; spark(x, y, '#c8b8a0', 3);
+  r.hp -= dmg; r.hit = 1; spark(x, y, '#c8b8a0', 3, 120, r.z);
   if (r.hp > 0) return;
   G.gone.add(r.id);
   const arr = cells.get(r.key); if (arr) { const i = arr.indexOf(r); if (i >= 0) arr.splice(i, 1); }
   const i = rocks.indexOf(r); if (i >= 0) rocks.splice(i, 1);
-  explode(r.x, r.y, r.r * 0.6, '#b8a890', false);
+  explode(r.x, r.y, r.r * 0.6, '#b8a890', false, 0, 0, r.z);
   SFX.small(vol(r.x, r.y));
   // las rocas grandes se parten en fragmentos
   if (r.r > 20 && arr) {
     const rng = mulberry(Math.random() * 1e9 | 0), n = r.r > 40 ? 3 : 2;
     for (let k = 0; k < n; k++) {
       const a = rng() * 6.283, c = makeRock(r.x + Math.cos(a) * r.r * 0.4, r.y + Math.sin(a) * r.r * 0.4, r.r * rand(0.4, 0.55), rng, r.key, r.id + '/' + k);
-      c.vx = Math.cos(a) * rand(20, 50); c.vy = Math.sin(a) * rand(20, 50); arr.push(c); rocks.push(c);
+      c.z = r.z + rand(-1, 1) * r.r * 0.4; c.vx = Math.cos(a) * rand(20, 50); c.vy = Math.sin(a) * rand(20, 50); arr.push(c); rocks.push(c);
     }
   }
 }
 
 // ---------- partículas y efectos ----------
-function part(x, y, vx, vy, life, col, size = 1, drag = 1.5) { if (parts.length > 1400) return; parts.push({ x, y, vx, vy, life, max: life, col, size, drag }); }
-function spark(x, y, col, n = 5, sp = 120) { for (let i = 0; i < n; i++) { const a = rand(0, 6.283), s = rand(0.3, 1) * sp; part(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.15, 0.4), col, 1); } }
-function addFx(type, x, y, r, life, g, extra) { fx.push(Object.assign({ type, x, y, r, life, max: life, g }, extra || {})); }
-function explode(x, y, size, col = '#ffb050', big = true, vx = 0, vy = 0) {
-  addFx('glow', x, y, size * 2.6, 0.5 + size / 120, GL.o);
-  addFx('glow', x, y, size * 1.3, 0.3, GL.w);
-  if (big) addFx('ring', x, y, size * 2.2, 0.45, null, { col: 'rgba(255,220,160,' });
+function part(x, y, vx, vy, life, col, size = 1, drag = 1.5, z = 0, vz = 0) { if (parts.length > 1400) return; parts.push({ x, y, z, vx, vy, vz, life, max: life, col, size, drag }); }
+function spark(x, y, col, n = 5, sp = 120, z = 0) { for (let i = 0; i < n; i++) { const a = rand(0, 6.283), s = rand(0.3, 1) * sp; part(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.15, 0.4), col, 1, 1.5, z, rand(-1, 1) * s); } }
+function addFx(type, x, y, r, life, g, extra) { fx.push(Object.assign({ type, x, y, z: 0, r, life, max: life, g }, extra || {})); }
+function explode(x, y, size, col = '#ffb050', big = true, vx = 0, vy = 0, z = 0) {
+  addFx('glow', x, y, size * 2.6, 0.5 + size / 120, GL.o, { z });
+  addFx('glow', x, y, size * 1.3, 0.3, GL.w, { z });
+  if (big) addFx('ring', x, y, size * 2.2, 0.45, null, { col: 'rgba(255,220,160,', z });
   const n = Math.min(60, 10 + size * 1.2);
-  for (let i = 0; i < n; i++) { const a = rand(0, 6.283), s = rand(0.2, 1) * (60 + size * 4); part(x, y, vx + Math.cos(a) * s, vy + Math.sin(a) * s, rand(0.3, 0.9), pick(['#fff4c0', '#ffb050', '#ff6a2a', col]), rand(1, 2.5) | 0, 2.2); }
-  if (big) for (let i = 0; i < n / 3; i++) { const a = rand(0, 6.283), s = rand(20, 90); part(x, y, vx + Math.cos(a) * s, vy + Math.sin(a) * s, rand(1, 2.5), '#56586a', 2, 0.6); }
+  for (let i = 0; i < n; i++) { const a = rand(0, 6.283), s = rand(0.2, 1) * (60 + size * 4); part(x, y, vx + Math.cos(a) * s, vy + Math.sin(a) * s, rand(0.3, 0.9), pick(['#fff4c0', '#ffb050', '#ff6a2a', col]), rand(1, 2.5) | 0, 2.2, z, rand(-1, 1) * s); }
+  if (big) for (let i = 0; i < n / 3; i++) { const a = rand(0, 6.283), s = rand(20, 90); part(x, y, vx + Math.cos(a) * s, vy + Math.sin(a) * s, rand(1, 2.5), '#56586a', 2, 0.6, z, rand(-1, 1) * s); }
   G.shake = Math.max(G.shake, clamp(size / 6 * vol(x, y), 0, 9));
 }
 function updateParts(dt) {
-  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; } p.x += p.vx * dt; p.y += p.vy * dt; const k = 1 - p.drag * dt; p.vx *= k; p.vy *= k; }
+  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const k = 1 - p.drag * dt; p.vx *= k; p.vy *= k; p.vz *= k; }
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.life -= dt; if (f.life <= 0) fx.splice(i, 1); }
 }

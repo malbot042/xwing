@@ -63,8 +63,8 @@ const SHIPS = {
 };
 // equilibrio: daño de láser y cadencia globales (un caza aguanta unos segundos de fuego continuo)
 // los TIE: sin escudos pero más maniobrables
-for (const k in SHIPS) if (SHIPS[k].fac === 'imp') { SHIPS[k].turn = +(SHIPS[k].turn * 1.2).toFixed(2); SHIPS[k].hull = Math.round(SHIPS[k].hull * 1.15); }
-for (const k in SHIPS) { const g = SHIPS[k].gun; g.dmg = +(g.dmg * 0.13 * (SHIPS[k].fac === 'imp' ? 1.4 : 1)).toFixed(2); g.cd = +(g.cd * 1.25).toFixed(3); }
+for (const k in SHIPS) if (SHIPS[k].fac === 'imp') { SHIPS[k].turn = +(SHIPS[k].turn * 1.2).toFixed(2); SHIPS[k].hull = Math.round(SHIPS[k].hull * 1.32); }
+for (const k in SHIPS) { const g = SHIPS[k].gun; g.dmg = +(g.dmg * 0.19 * (SHIPS[k].fac === 'imp' ? 1.4 : 1)).toFixed(2); g.cd = +(g.cd * 1.25).toFixed(3); }
 const ROSTER = { reb: ['xwing', 'awing', 'ywing', 'bwing'], imp: ['tie', 'tiei', 'tieb', 'tiea'] };
 // mezcla de cazas enemigos por rol: cazas (interceptan) y bombarderos (atacan naves grandes)
 const FIGHTERS = { reb: ['xwing', 'xwing', 'awing', 'xwing', 'awing'], imp: ['tie', 'tie', 'tiei', 'tie', 'tiei', 'tiea'] };

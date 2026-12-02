@@ -1,60 +1,66 @@
 'use strict';
 // =====================================================================
-//  Vista de cabina (V): el mundo 2D proyectado en perspectiva desde el
-//  asiento del piloto. Todo vuela en el mismo plano; los ojos están un
-//  poco por encima, así que se ven las naves en escorzo y las naves
-//  capitales como bloques con cubierta y costados.
+//  Vista de cabina (V): el mundo proyectado en 3D desde el asiento del
+//  piloto. Ratón izquierda/derecha gira, arriba/abajo sube y baja; el
+//  horizonte se inclina con los virajes.
 // =====================================================================
 
-const CK = { fov: 1.3, fovs: [0.95, 1.3, 1.65, 2.0], big: 1.6, eh: 9, near: 4, far: 3200, sq: 0.42 };
-let CKf = 1, CKh = 0;                       // distancia focal y línea del horizonte (por fotograma)
-const ckStars = (() => { const r = mulberry(7), a = []; for (let i = 0; i < 420; i++) a.push({ a: r() * 6.283, y: r() * 2 - 1, b: r() }); return a; })();
-const ckBodies = (() => { const r = mulberry(99), a = []; for (let i = 0; i < 4; i++) a.push({ a: r() * 6.283, y: -0.35 + r() * 0.5, r: 10 + r() * 34, seed: (r() * 1e6) | 0 }); return a; })();
+const CK = { fov: 1.3, fovs: [0.95, 1.3, 1.65, 2.0], big: 1.6, eh: 3, near: 4, far: 3200 };
+let CKf = 1, CKh = 0, CKr = 0, CKrc = 1, CKrs = 0;   // focal, horizonte de pantalla, alabeo
+const ckStars = (() => { const r = mulberry(7), a = []; for (let i = 0; i < 600; i++) a.push({ a: r() * 6.283, e: Math.asin(r() * 2 - 1) * 0.9, b: r() }); return a; })();
+const ckBodies = (() => { const r = mulberry(99), a = []; for (let i = 0; i < 4; i++) a.push({ a: r() * 6.283, e: -0.25 + r() * 0.6, r: 10 + r() * 34, seed: (r() * 1e6) | 0 }); return a; })();
 
-function ckView(x, y) { const p = player, dx = x - p.x, dy = y - p.y, c = Math.cos(p.a), s = Math.sin(p.a); return { f: dx * c + dy * s, l: -dx * s + dy * c }; }
-function ckProj(f, l, z = 0) { const s = CKf / f; return { x: W / 2 + l * s, y: CKh + (CK.eh - z) * s, s }; }
-function ckPt(x, y, z = 0) { const v = ckView(x, y); if (v.f < CK.near) return null; const p = ckProj(v.f, v.l, z); p.f = v.f; return p; }
-// recorta un polígono (en coordenadas de vista) contra el plano cercano
+// mundo → vista: f hacia delante, l a la derecha, u hacia arriba (con el cabeceo de la nave)
+function ckView(x, y, z = 0) {
+  const p = player, dx = x - p.x, dy = y - p.y, dz = z - (p.z + CK.eh), c = Math.cos(p.a), s = Math.sin(p.a);
+  const f0 = dx * c + dy * s, l = -dx * s + dy * c, cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
+  return { f: f0 * cp + dz * sp, l, u: -f0 * sp + dz * cp };
+}
+// vista → pantalla, con el alabeo aplicado
+function ckRot(x, y) { return { x: W / 2 + x * CKrc - y * CKrs, y: CKh + x * CKrs + y * CKrc }; }
+function ckProj(v) { const s = CKf / v.f, q = ckRot(v.l * s, -v.u * s); q.s = s; return q; }
+function ckPt(x, y, z = 0) { const v = ckView(x, y, z); if (v.f < CK.near) return null; const q = ckProj(v); q.f = v.f; return q; }
 function ckClip(pts) {
   const out = [];
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i], b = pts[(i + 1) % pts.length], ia = a.f >= CK.near, ib = b.f >= CK.near;
     if (ia) out.push(a);
-    if (ia !== ib) { const t = (CK.near - a.f) / (b.f - a.f); out.push({ f: CK.near, l: a.l + (b.l - a.l) * t }); }
+    if (ia !== ib) { const t = (CK.near - a.f) / (b.f - a.f); out.push({ f: CK.near, l: a.l + (b.l - a.l) * t, u: a.u + (b.u - a.u) * t }); }
   }
   return out;
 }
-function ckPoly(vp, z, fill, stroke) {
-  if (vp.length < 3) return;
-  ctx.beginPath(); vp.forEach((v, i) => { const p = ckProj(v.f, v.l, z); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.closePath();
+function ckFace(pts, fill, stroke) {
+  const vp = ckClip(pts); if (vp.length < 3) return;
+  ctx.beginPath(); vp.forEach((v, i) => { const q = ckProj(v); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath();
   if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
 }
+// posición en pantalla de un astro a distancia infinita (rumbo y elevación)
+function ckSky(az, el) {
+  const p = player, ra = wrap(az - p.a); if (Math.abs(ra) > 1.45) return null;
+  const f0 = Math.cos(ra) * Math.cos(el), l = Math.sin(ra) * Math.cos(el), dz = Math.sin(el), cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
+  const f = f0 * cp + dz * sp, u = -f0 * sp + dz * cp; if (f < 0.05) return null;
+  return ckRot(l / f * CKf, -u / f * CKf);
+}
 
-// ---------- fondo: estrellas y astros fijos según el rumbo ----------
+// ---------- fondo ----------
 function ckBackground() {
   ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
-  const a0 = player.a, half = Math.atan(W / 2 / CKf) + 0.05;
-  for (const b of ckBodies) {
-    const rel = wrap(b.a - a0); if (Math.abs(rel) > half + 0.4) continue;
-    const x = W / 2 + Math.tan(clamp(rel, -1.4, 1.4)) * CKf, y = CKh + b.y * H * 0.5, r = Math.round(b.r);
-    ctx.drawImage(planetSprite(b.seed, r), Math.round(x - r - 2), Math.round(y - r - 2));
-  }
+  for (const b of ckBodies) { const q = ckSky(b.a, b.e); if (!q) continue; const r = Math.round(b.r); if (q.x < -r * 2 || q.x > W + r * 2 || q.y < -r * 2 || q.y > H + r * 2) continue; ctx.drawImage(planetSprite(b.seed, r), Math.round(q.x - r - 2), Math.round(q.y - r - 2)); }
   ctx.globalCompositeOperation = 'lighter';
-  glow([GL.p, GL.b][0], W / 2 + Math.tan(clamp(wrap(1.1 - a0), -1.4, 1.4)) * CKf, CKh - H * 0.15, H * 0.9, Math.abs(wrap(1.1 - a0)) < 1.6 ? 0.08 : 0);
+  const nb = ckSky(1.1, 0.15); if (nb) glow(GL.p, nb.x, nb.y, H * 0.9, 0.08);
+  const nb2 = ckSky(3.9, -0.2); if (nb2) glow(GL.b, nb2.x, nb2.y, H * 0.7, 0.07);
   ctx.globalCompositeOperation = 'source-over';
-  for (const s of ckStars) {
-    const rel = wrap(s.a - a0); if (Math.abs(rel) > half) continue;
-    ctx.globalAlpha = 0.35 + s.b * 0.65; ctx.fillStyle = s.b > 0.9 ? '#ffffff' : '#9aa0c0';
-    ctx.fillRect(Math.round(W / 2 + Math.tan(rel) * CKf), Math.round(CKh + s.y * H * 0.62), 1, 1);
-  }
+  for (const s of ckStars) { const q = ckSky(s.a, s.e); if (!q || q.x < 0 || q.y < 0 || q.x > W || q.y > H) continue; ctx.globalAlpha = 0.35 + s.b * 0.65; ctx.fillStyle = s.b > 0.9 ? '#ffffff' : '#9aa0c0'; ctx.fillRect(q.x | 0, q.y | 0, 1, 1); }
   ctx.globalAlpha = 1;
-  // polvo espacial cercano: da sensación de velocidad
-  const C = 140, p = player;
-  for (let cy = Math.floor((p.y - 700) / C); cy <= Math.floor((p.y + 700) / C); cy++) for (let cx = Math.floor((p.x - 700) / C); cx <= Math.floor((p.x + 700) / C); cx++) {
-    const h = hash(cx, cy + 77); if (h > 0.5) continue;
-    const q = ckPt(cx * C + hash(cx + 3, cy) * C, cy * C + hash(cx, cy + 5) * C, (hash(cx + 9, cy + 1) - 0.5) * 60);
-    if (!q || q.f > 700) continue;
-    ctx.globalAlpha = clamp(1 - q.f / 700, 0, 1) * 0.7; ctx.fillStyle = '#8a90a8'; const sz = q.f < 120 ? 2 : 1; ctx.fillRect(q.x | 0, q.y | 0, sz, sz);
+  // polvo espacial cercano: da sensación de velocidad y de subir y bajar
+  const C = 120, p = player;
+  for (let cy = Math.floor((p.y - 600) / C); cy <= Math.floor((p.y + 600) / C); cy++) for (let cx = Math.floor((p.x - 600) / C); cx <= Math.floor((p.x + 600) / C); cx++) {
+    for (let k = 0; k < 2; k++) {
+      const z = Math.floor(p.z / 150 + k - 0.5) * 150 + hash(cx * 7 + k, cy * 3) * 150;
+      const q = ckPt(cx * C + hash(cx + 3, cy + k) * C, cy * C + hash(cx + k, cy + 5) * C, z);
+      if (!q || q.f > 600 || q.x < 0 || q.x > W) continue;
+      ctx.globalAlpha = clamp(1 - q.f / 600, 0, 1) * 0.7; ctx.fillStyle = '#8a90a8'; const sz = q.f < 100 ? 2 : 1; ctx.fillRect(q.x | 0, q.y | 0, sz, sz);
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -62,43 +68,40 @@ function ckBackground() {
 // ---------- objetos ----------
 function ckDrawShip(e, q) {
   const s = clamp(q.s * CK.big, 0.05, 7);   // los cazas se dibujan algo más grandes para que se lean bien
-  ctx.save(); ctx.translate(q.x, q.y); ctx.scale(s, s * CK.sq); ctx.rotate(e.a - player.a - Math.PI / 2);
+  // se ven más planos cuanto más a su altura estás; desde abajo, al revés
+  const p = player, el = Math.atan2(p.z + CK.eh - e.z, Math.hypot(e.x - p.x, e.y - p.y)), sq = clamp(Math.abs(Math.sin(el)) * 1.2 + 0.3, 0.3, 1) * (el < 0 ? -1 : 1);
+  ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(CKr); ctx.scale(s, s * sq); ctx.rotate(e.a - p.a - Math.PI / 2);
   SHIP_DRAW[e.id](e.th);
   if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = e.flash * 0.7; C(0, 0, e.t.r, '#ff8040'); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   ctx.restore();
-  if (e.shFlash > 0) { ctx.globalAlpha = e.shFlash * 0.5; ctx.strokeStyle = '#7fd0ff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(q.x, q.y, (e.t.r + 4) * s, (e.t.r + 4) * s * CK.sq, 0, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1; }
-  // marca de bando cuando está lejos
+  if (e.shFlash > 0) { ctx.globalAlpha = e.shFlash * 0.5; ctx.strokeStyle = '#7fd0ff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q.x, q.y, (e.t.r + 4) * s, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1; }
   if (e.t.id !== 'drone' && s < 1.2) { ctx.fillStyle = e.side === 0 ? 'rgba(90,168,255,0.8)' : 'rgba(255,74,58,0.8)'; ctx.fillRect(q.x - 1, q.y - Math.max(6, e.t.r * s * 0.6) - 3, 3, 2); }
 }
-const CAP_H = { sd: 70, frig: 40, corv: 30, trans: 22, station: 60 };
 const CAP_COL = { sd: ['#9ca2ac', '#6a707a', '#4a4e58'], frig: ['#d4d0c8', '#9a968e', '#6a665e'], corv: ['#e0dcd4', '#a8a49c', '#7a766e'], trans: ['#c8b898', '#9a8a6a', '#6a5a48'], station: ['#b8b0a0', '#8a8478', '#5a5448'] };
 function ckDrawCap(c) {
-  const hgt = CAP_H[c.id] || 30, col = c.fac === 'imp' && c.id !== 'sd' ? ['#9ca2ac', '#6a707a', '#4a4e58'] : CAP_COL[c.id];
-  const vp = ckClip(c.c.poly.map(([lx, ly]) => { const w = L2W(c, lx, ly); return ckView(w.x, w.y); }));
-  if (vp.length < 3) return;
-  // costados (del más lejano al más cercano), luego la cubierta
-  const edges = [];
-  for (let i = 0; i < vp.length; i++) { const a = vp[i], b = vp[(i + 1) % vp.length]; edges.push({ a, b, f: (a.f + b.f) / 2 }); }
-  edges.sort((x, y) => y.f - x.f);
-  for (const e of edges) {
-    if (e.a.f <= CK.near + 0.01 && e.b.f <= CK.near + 0.01) continue;
-    const p1 = ckProj(e.a.f, e.a.l, 0), p2 = ckProj(e.b.f, e.b.l, 0), p3 = ckProj(e.b.f, e.b.l, -hgt), p4 = ckProj(e.a.f, e.a.l, -hgt);
-    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y); ctx.closePath();
-    ctx.fillStyle = col[2]; ctx.fill(); ctx.strokeStyle = col[1]; ctx.lineWidth = 1; ctx.stroke();
+  const h = capH(c), col = c.fac === 'imp' && c.id !== 'sd' ? CAP_COL.sd : CAP_COL[c.id], eye = player.z + CK.eh;
+  const W2 = c.c.poly.map(([lx, ly]) => L2W(c, lx, ly));
+  const top = W2.map(w => ckView(w.x, w.y, 0)), bot = W2.map(w => ckView(w.x, w.y, -h));
+  // caras: costados, cubierta y quilla, de la más lejana a la más cercana
+  const faces = [];
+  for (let i = 0; i < W2.length; i++) { const j = (i + 1) % W2.length; faces.push({ pts: [top[i], top[j], bot[j], bot[i]], f: (top[i].f + top[j].f) / 2, fill: col[2], st: col[1] }); }
+  const mf = pts => pts.reduce((a, v) => a + v.f, 0) / pts.length;
+  if (eye > 0) faces.push({ pts: top, f: mf(top) - c.R * 0.2, fill: c.flash > 0 ? '#ffb080' : col[0], st: col[2] });
+  if (eye < -h) faces.push({ pts: bot, f: mf(bot) - c.R * 0.2, fill: col[1], st: col[2] });
+  faces.sort((a, b) => b.f - a.f);
+  for (const fc of faces) ckFace(fc.pts, fc.fill, fc.st);
+  if (eye > 0) {
+    const a = L2W(c, c.c.poly[0][0] * 0.85, 0), b = L2W(c, -c.R * 0.8, 0), qa = ckPt(a.x, a.y, 0), qb = ckPt(b.x, b.y, 0);
+    if (qa && qb) { ctx.strokeStyle = col[1]; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(qa.x, qa.y); ctx.lineTo(qb.x, qb.y); ctx.stroke(); }
+    for (const g of c.gens) { const w = L2W(c, g.lx, g.ly), q = ckPt(w.x, w.y, 9); if (!q) continue; const r = clamp(14 * q.s, 1, 90); if (g.hp > 0) { C(q.x, q.y, r, '#cfd6e0'); glow(GL.b, q.x, q.y, r * 1.6, 0.5); } else C(q.x, q.y, r * 0.8, '#2a2422'); }
+    for (const t of c.turrets) { if (t.hp <= 0) continue; const w = L2W(c, t.lx, t.ly), q = ckPt(w.x, w.y, 4); if (!q) continue; const r = clamp(4 * q.s, 1, 30); R(q.x - r, q.y - r, r * 2, r * 1.4, '#3a3e48'); }
   }
-  ckPoly(vp, 0, c.flash > 0 ? '#ffb080' : col[0], col[2]);
-  // detalle: lomo central y luces de los motores
-  const sp = [[c.c.poly[0][0] * 0.9, 0], [-c.R * 0.85, 0]].map(([lx, ly]) => { const w = L2W(c, lx, ly); return ckView(w.x, w.y); });
-  const sc = ckClip([sp[0], sp[1], { f: sp[1].f + 0.01, l: sp[1].l + 0.01 }]);
-  if (sc.length >= 2) { const a = ckProj(sc[0].f, sc[0].l, 0), b = ckProj(sc[1].f, sc[1].l, 0); ctx.strokeStyle = col[1]; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
-  for (const g of c.gens) { const w = L2W(c, g.lx, g.ly), q = ckPt(w.x, w.y, 14); if (!q) continue; const r = clamp(14 * q.s, 1, 80); if (g.hp > 0) { C(q.x, q.y, r, '#cfd6e0'); glow(GL.b, q.x, q.y, r * 1.6, 0.5); } else C(q.x, q.y, r * 0.8, '#2a2422'); }
-  for (const t of c.turrets) { if (t.hp <= 0) continue; const w = L2W(c, t.lx, t.ly), q = ckPt(w.x, w.y, 5); if (!q) continue; const r = clamp(4 * q.s, 1, 30); R(q.x - r, q.y - r, r * 2, r * 1.4, '#3a3e48'); }
-  if (c.shFlash > 0 && genAlive(c)) { ctx.globalAlpha = c.shFlash * 0.25; ckPoly(vp, 0, '#7fd0ff'); ctx.globalAlpha = 1; }
+  if (c.shFlash > 0 && genAlive(c)) { ctx.globalAlpha = c.shFlash * 0.25; ckFace(top, '#7fd0ff'); ctx.globalAlpha = 1; }
 }
 function ckDrawRock(r, q) {
-  const rad = r.r * q.s; if (rad < 0.6) { ctx.fillStyle = '#6a625a'; ctx.fillRect(q.x | 0, (q.y - rad) | 0, 1, 1); return; }
-  const s = r.shade, y = q.y - rad * 0.4;
-  ctx.save(); ctx.translate(q.x, y); ctx.scale(q.s, q.s); ctx.rotate(r.a);
+  const rad = r.r * q.s; if (rad < 0.6) { ctx.fillStyle = '#6a625a'; ctx.fillRect(q.x | 0, q.y | 0, 1, 1); return; }
+  const s = r.shade;
+  ctx.save(); ctx.translate(q.x, q.y); ctx.scale(q.s, q.s); ctx.rotate(r.a);
   P(r.poly, `rgb(${88 * s | 0},${80 * s | 0},${72 * s | 0})`, '#2a2622');
   ctx.fillStyle = `rgba(${150 * s | 0},${140 * s | 0},${120 * s | 0},0.5)`; ctx.beginPath(); ctx.arc(-r.r * 0.25, -r.r * 0.25, r.r * 0.55, 0, 6.283); ctx.fill();
   if (r.hit > 0) { ctx.globalAlpha = r.hit * 0.4; P(r.poly, '#ffd0a0'); ctx.globalAlpha = 1; }
@@ -110,7 +113,6 @@ function ckFrame() {
   const imp = player.fac === 'imp';
   ctx.fillStyle = imp ? '#14161c' : '#1c1a18';
   if (imp) {
-    // ventana octogonal del TIE con sus radios
     const cx = W / 2, cy = CKh - 4, r = Math.min(W * 0.62, H * 0.95);
     ctx.beginPath(); ctx.rect(0, 0, W, H);
     for (let i = 0; i <= 8; i++) { const a = i / 8 * 6.283 + Math.PI / 8, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.62; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
@@ -119,110 +121,124 @@ function ckFrame() {
     for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + Math.PI / 8; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 26, cy + Math.sin(a) * 16); ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.62); ctx.stroke(); }
     ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy, 26, 16, 0, 0, 6.283); ctx.stroke();
   } else {
-    // montantes de la cubierta y morro del caza
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W * 0.07, 0); ctx.lineTo(W * 0.2, H * 0.8); ctx.lineTo(W * 0.15, H * 0.8); ctx.lineTo(0, H * 0.3); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W * 0.93, 0); ctx.lineTo(W * 0.8, H * 0.8); ctx.lineTo(W * 0.85, H * 0.8); ctx.lineTo(W, H * 0.3); ctx.closePath(); ctx.fill();
     ctx.fillRect(0, 0, W, 6);
     ctx.fillStyle = '#3a342c'; ctx.fillRect(W * 0.07, 6, W * 0.86, 1);
     if (player.t.id !== 'bwing') { P([[W / 2, H * 0.62], [W / 2 - 16, H * 0.82], [W / 2 + 16, H * 0.82]], '#b8b4ac', '#6a665e'); R(W / 2 - 1, H * 0.66, 2, H * 0.16, '#c83a2a'); }
   }
-  // consola
   ctx.fillStyle = imp ? '#1a1c24' : '#24201c';
   ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, H - 70); ctx.lineTo(W * 0.3, H - 82); ctx.lineTo(W * 0.7, H - 82); ctx.lineTo(W, H - 70); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
   ctx.fillStyle = imp ? '#2a2e38' : '#3a342c'; ctx.fillRect(W * 0.3, H - 82, W * 0.4, 2);
-  // pilotos parpadeantes
   for (let i = 0; i < 6; i++) R(W * 0.36 + i * 8, H - 76, 3, 2, (G.t * 3 + i * 1.7) % 4 < 1 ? '#ff4a3a' : (i % 2 ? '#7dff3a' : '#3a4a3a'));
 }
 
 // ---------- HUD de cabina ----------
-function ckMarker(x, y, col, label, wx, wy) {
+function ckOnScreen(q) { return q && q.x > 8 && q.x < W - 8 && q.y > 8 && q.y < H - 86; }
+function ckMarker(q, col, label, wx, wy) {
   const d = Math.round(Math.hypot(wx - player.x, wy - player.y) / 10);
-  ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.stroke();
-  text((label ? label + ' ' : '') + d + 'M', x, y - 12, col, 1, 'center');
+  ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(q.x, q.y - 4); ctx.lineTo(q.x + 4, q.y); ctx.lineTo(q.x, q.y + 4); ctx.lineTo(q.x - 4, q.y); ctx.closePath(); ctx.stroke();
+  text((label ? label + ' ' : '') + d + 'M', q.x, q.y - 12, col, 1, 'center');
 }
-function ckEdge(wx, wy, col, label) {
-  // flecha en el borde izquierdo o derecho hacia lo que queda fuera de la vista
-  const rel = wrap(Math.atan2(wy - player.y, wx - player.x) - player.a), left = rel < 0, x = left ? 14 : W - 14, y = CKh - 30;
-  ctx.save(); ctx.translate(x, y); if (left) ctx.scale(-1, 1); P([[6, 0], [-3, -5], [-3, 5]], col); ctx.restore();
-  text((label ? label + ' ' : '') + Math.round(Math.hypot(wx - player.x, wy - player.y) / 10) + 'M', left ? 22 : W - 22, y - 3, col, 1, left ? 'left' : 'right');
+// flecha en el borde de la vista hacia lo que queda fuera (también arriba o abajo)
+function ckEdge(wx, wy, wz, col, label) {
+  const v = ckView(wx, wy, wz); let dx = v.l, dy = -v.u;
+  if (v.f < 0 && Math.hypot(dx, dy) < 1) dy = 1;
+  const a = Math.atan2(dy, dx) + CKr, rx = W * 0.44, ry = (H - 90) * 0.42, cx = W / 2, cy = (H - 86) / 2 + 4;
+  const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); P([[6, 0], [-3, -5], [-3, 5]], col); ctx.restore();
+  text((label ? label + ' ' : '') + Math.round(Math.hypot(wx - player.x, wy - player.y) / 10) + 'M', clamp(x - Math.cos(a) * 20, 24, W - 24), clamp(y - Math.sin(a) * 12 - 2, 10, H - 96), col, 1, 'center');
 }
-function ckInView(q) { return q && q.x > 8 && q.x < W - 8; }
 function ckHUD() {
-  const p = player;
+  const p = player, cx = W / 2, cy = CKh;
+  // escala de cabeceo: línea de nivel y marcas cada 10 grados, inclinadas con el alabeo
+  ctx.strokeStyle = 'rgba(120,200,160,0.45)'; ctx.lineWidth = 1;
+  for (let k = -6; k <= 6; k++) {
+    const e = k * 0.1745 - p.pitch; if (Math.abs(e) > 0.6) continue;
+    const yy = -Math.tan(e) * CKf, w = k ? 24 : 70, a = ckRot(-w, yy), b = ckRot(-w * 0.35, yy), c = ckRot(w * 0.35, yy), d = ckRot(w, yy);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
+    if (k) text(String(Math.abs(k * 10)), d.x + 4, d.y - 2, 'rgba(120,200,160,0.7)', 1, 'left', null);
+  }
   // retícula fija: hacia donde disparan los cañones
-  const cx = W / 2, cy = CKh + CK.eh * CKf / 400;
-  ctx.strokeStyle = 'rgba(160,220,255,0.75)'; ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(160,220,255,0.8)';
   ctx.beginPath(); ctx.moveTo(cx - 14, cy); ctx.lineTo(cx - 5, cy); ctx.moveTo(cx + 5, cy); ctx.lineTo(cx + 14, cy); ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy - 4); ctx.moveTo(cx, cy + 4); ctx.lineTo(cx, cy + 10); ctx.stroke();
-  ctx.fillStyle = 'rgba(160,220,255,0.5)'; for (let i = -5; i <= 5; i++) if (i) ctx.fillRect(Math.round(cx + i * 30), Math.round(CKh), 1, i % 5 ? 2 : 4);
+  // altímetro y variómetro
+  const zt = Math.round(p.z / 10), vz = Math.round(p.vz / 10);
+  const ay = H - 118;
+  box(W * 0.3 - 54, ay, 46, 30, 'rgba(2,8,20,0.7)');
+  const ax = W * 0.3 - 50;
+  text('ALT', ax, ay + 4, '#7fd0ff'); text((zt > 0 ? '+' : '') + zt, ax + 38, ay + 4, '#e8ecff', 1, 'right');
+  text('V', ax, ay + 13, '#7fd0ff'); text((vz > 0 ? '+' : '') + vz, ax + 38, ay + 13, vz > 2 ? '#7dff3a' : vz < -2 ? '#ffd23a' : '#e8ecff', 1, 'right');
+  bar(ax, ay + 23, 38, (p.z + ZMAX) / (ZMAX * 2), Math.abs(p.z) > ZMAX - 40 ? '#ff4a3a' : '#5ab0ff');
   // enemigos: marcas
-  for (const e of ents) if (e.alive && e.kind === 'ship' && e.side === 1 && e !== p.target) { const q = ckPt(e.x, e.y); if (ckInView(q) && q.f < 2500) drawBrackets(q.x, q.y, Math.max(5, e.t.r * q.s), 'rgba(255,74,58,0.55)'); }
+  for (const e of ents) if (e.alive && e.kind === 'ship' && e.side === 1 && e !== p.target) { const q = ckPt(e.x, e.y, e.z); if (ckOnScreen(q) && q.f < 2500) drawBrackets(q.x, q.y, Math.max(5, e.t.r * CK.big * q.s), 'rgba(255,74,58,0.55)'); }
   // objetivos
-  for (const w of G.waypts) { if (w.ent && w.ent === p.target) continue; const q = ckPt(w.x, w.y); if (ckInView(q)) ckMarker(q.x, q.y, w.col, w.label, w.x, w.y); else ckEdge(w.x, w.y, w.col, w.label); }
+  for (const w of G.waypts) { if (w.ent && w.ent === p.target) continue; const z = w.z != null ? w.z : 0, q = ckPt(w.x, w.y, z); if (ckOnScreen(q)) ckMarker(q, w.col, w.label, w.x, w.y); else ckEdge(w.x, w.y, z, w.col, w.label); }
   // blanco
   const t = p.target;
   if (t && t.alive) {
-    const ap = aimPoint(t, p), q = ckPt(ap.x, ap.y, t.kind === 'cap' ? 14 : 0), col = p.locked ? '#ff4a3a' : '#ffd23a';
-    if (ckInView(q)) {
-      const r = Math.max(6, (t.kind === 'cap' ? 18 : t.t.r * CK.big) * q.s) + 3;
+    const ap = aimPoint(t, p), tz = zOf(t), q = ckPt(ap.x, ap.y, tz), col = p.locked ? '#ff4a3a' : '#ffd23a';
+    if (ckOnScreen(q)) {
+      const r = Math.max(6, (t.kind === 'cap' ? 18 : t.t.r * CK.big) * q.s) + 3, dz = Math.round((tz - p.z) / 10);
       drawBrackets(q.x, q.y, r + (1 - p.lock) * 10, col);
       if (p.lock > 0 && !p.locked) { ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(q.x, q.y, r + 6, -Math.PI / 2, -Math.PI / 2 + p.lock * 6.283); ctx.stroke(); }
-      text((p.locked ? 'BLOCADO ' : '') + Math.round(dist(p, t) / 10) + 'M', q.x, q.y + r + 4, col, 1, 'center');
-      if (t.kind === 'ship') { const lp = leadPoint(p, t, p.t.gun.spd), lq = ckPt(lp.x, lp.y); if (lq) { ctx.strokeStyle = '#ffd23a'; ctx.beginPath(); ctx.moveTo(lq.x, lq.y - 3); ctx.lineTo(lq.x + 3, lq.y); ctx.lineTo(lq.x, lq.y + 3); ctx.lineTo(lq.x - 3, lq.y); ctx.closePath(); ctx.stroke(); } }
-    } else ckEdge(t.x, t.y, col, 'BLANCO');
+      text((p.locked ? 'BLOCADO ' : '') + Math.round(dist(p, t) / 10) + 'M' + (Math.abs(dz) > 2 ? (dz > 0 ? ' ^' : ' V') + Math.abs(dz) : ''), q.x, q.y + r + 4, col, 1, 'center');
+      if (t.kind === 'ship') { const lp = leadPoint(p, t, p.t.gun.spd), lq = ckPt(lp.x, lp.y, tz + (t.vz || 0) * lp.d / p.t.gun.spd); if (lq) { ctx.strokeStyle = '#ffd23a'; ctx.beginPath(); ctx.moveTo(lq.x, lq.y - 3); ctx.lineTo(lq.x + 3, lq.y); ctx.lineTo(lq.x, lq.y + 3); ctx.lineTo(lq.x - 3, lq.y); ctx.closePath(); ctx.stroke(); } }
+    } else ckEdge(t.x, t.y, tz, col, 'BLANCO');
   }
-  // mando: el ratón marca hacia dónde giras
+  // mando: el ratón marca hacia dónde giras y cabeceas
   const mx = Math.round(mouse.x), my = Math.round(clamp(mouse.y, 10, H - 90)), hm = G.hitMark > 0;
   ctx.strokeStyle = hm ? '#ff6a4a' : '#7fe6ff'; ctx.beginPath(); ctx.arc(mx + 0.5, my + 0.5, 4, 0, 6.283); ctx.stroke();
   ctx.strokeStyle = 'rgba(127,230,255,0.25)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(mx, my); ctx.stroke();
+  if (Math.abs(p.z) > ZMAX - 40) text(p.z > 0 ? 'TECHO DE COMBATE' : 'FONDO DE COMBATE', cx, cy + 40, (G.t * 4 | 0) % 2 ? '#ff4a3a' : '#ffd23a', 1, 'center');
 }
 
 function drawCockpit() {
   const p = player;
   CK.fov = CK.fovs[OPTS.fovI | 0] || 1.3; CKf = W / 2 / Math.tan(CK.fov / 2); CKh = Math.round(H * 0.44);
+  CKr = -(p.bank || 0) * 0.6 + (p.rollT ? (1 - p.rollT / 0.45) * 6.283 * -p.rollDir : 0); CKrc = Math.cos(CKr); CKrs = Math.sin(CKr);
   ckBackground();
   // todo lo visible, ordenado de lejos a cerca
   const L = [];
   for (const e of ents) {
     if (!e.alive || e === p) continue;
-    const v = ckView(e.x, e.y), rr = e.kind === 'cap' ? e.R : 30;
-    if (v.f < -rr || v.f > (e.kind === 'cap' ? 6000 : CK.far) + rr) continue;
-    L.push({ k: e.kind, e, f: e.kind === 'cap' ? Math.max(v.f + e.R * 0.3, 1) : v.f });
+    if (e.kind === 'cap') { const v = ckView(e.x, e.y, -capH(e) / 2); if (v.f < -e.R || v.f > 6000 + e.R) continue; L.push({ k: 'cap', e, f: Math.max(Math.hypot(e.x - p.x, e.y - p.y) - e.R * 0.5, 1) }); continue; }
+    const v = ckView(e.x, e.y, e.z); if (v.f < CK.near || v.f > CK.far) continue; L.push({ k: 'ship', e, f: v.f });
   }
-  for (const r of rocks) { const v = ckView(r.x, r.y); if (v.f > CK.near && v.f < CK.far && Math.abs(v.l) < v.f * 1.3 + r.r) L.push({ k: 'rock', e: r, f: v.f }); }
-  for (const g of gates) { if (g.i < (G.impl.gi || 0)) continue; const v = ckView(g.x, g.y); if (v.f > CK.near) L.push({ k: 'gate', e: g, f: v.f }); }
-  for (const pk of pickups) { if (pk.got) continue; const v = ckView(pk.x, pk.y); if (v.f > CK.near) L.push({ k: 'pick', e: pk, f: v.f }); }
-  for (const t of torps) { const v = ckView(t.x, t.y); if (v.f > CK.near) L.push({ k: 'torp', e: t, f: v.f }); }
+  for (const r of rocks) { const v = ckView(r.x, r.y, r.z); if (v.f > CK.near && v.f < CK.far && Math.abs(v.l) < v.f * 1.3 + r.r) L.push({ k: 'rock', e: r, f: v.f }); }
+  for (const g of gates) { if (g.i < (G.impl.gi || 0)) continue; const v = ckView(g.x, g.y, g.z || 0); if (v.f > CK.near) L.push({ k: 'gate', e: g, f: v.f }); }
+  for (const pk of pickups) { if (pk.got) continue; const v = ckView(pk.x, pk.y, pk.z || 0); if (v.f > CK.near) L.push({ k: 'pick', e: pk, f: v.f }); }
+  for (const t of torps) { const v = ckView(t.x, t.y, t.z); if (v.f > CK.near) L.push({ k: 'torp', e: t, f: v.f }); }
   L.sort((a, b) => b.f - a.f);
   for (const o of L) {
     const e = o.e;
     if (o.k === 'cap') { ckDrawCap(e); continue; }
-    const q = ckPt(e.x, e.y); if (!q || q.x < -200 || q.x > W + 200) continue;
+    const q = ckPt(e.x, e.y, e.z || 0); if (!q || q.x < -200 || q.x > W + 200 || q.y < -200 || q.y > H + 200) continue;
     if (o.k === 'ship') ckDrawShip(e, q);
     else if (o.k === 'rock') ckDrawRock(e, q);
-    else if (o.k === 'gate') { const r = e.r * q.s, cur = G.impl.gi === e.i; ctx.strokeStyle = cur ? '#ffd23a' : 'rgba(255,210,58,0.35)'; ctx.lineWidth = cur ? 2 : 1; ctx.beginPath(); ctx.ellipse(q.x, q.y - r * 0.2, r * 0.35, r, 0, 0, 6.283); ctx.stroke(); if (cur) text(String(e.i + 1), q.x, q.y - r * 1.2 - 8, '#ffd23a', 1, 'center'); }
+    else if (o.k === 'gate') { const r = e.r * q.s, cur = G.impl.gi === e.i; ctx.strokeStyle = cur ? '#ffd23a' : 'rgba(255,210,58,0.35)'; ctx.lineWidth = cur ? 2 : 1; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 6.283); ctx.stroke(); if (cur) text(String(e.i + 1), q.x, q.y - r - 8, '#ffd23a', 1, 'center'); }
     else if (o.k === 'pick') { glow(GL.y, q.x, q.y, clamp(16 * q.s, 3, 80), 0.7); R(q.x - 5 * q.s, q.y - 4 * q.s, 10 * q.s, 6 * q.s, '#c8a848'); }
     else if (o.k === 'torp') glow(GL[e.d.gl], q.x, q.y, clamp(9 * q.s, 2, 40), 0.95);
   }
-  // partículas
-  for (const pt of parts) { const v = ckView(pt.x, pt.y); if (v.f < CK.near || v.f > 1600) continue; const q = ckProj(v.f, v.l, 0); if (q.x < 0 || q.x > W) continue; ctx.globalAlpha = clamp(pt.life / pt.max, 0, 1); ctx.fillStyle = pt.col; const s = clamp(pt.size * q.s, 1, 4); ctx.fillRect(q.x | 0, q.y | 0, s, s); }
+  for (const pt of parts) { const v = ckView(pt.x, pt.y, pt.z); if (v.f < CK.near || v.f > 1600) continue; const q = ckProj(v); if (q.x < 0 || q.x > W || q.y < 0 || q.y > H) continue; ctx.globalAlpha = clamp(pt.life / pt.max, 0, 1); ctx.fillStyle = pt.col; const s = clamp(pt.size * q.s, 1, 4); ctx.fillRect(q.x | 0, q.y | 0, s, s); }
   ctx.globalAlpha = 1;
-  // láseres y destellos
   ctx.globalCompositeOperation = 'lighter';
   for (const s of shots) {
-    const sp = Math.hypot(s.vx, s.vy), tx = s.x - s.vx / sp * s.len * 1.6, ty = s.y - s.vy / sp * s.len * 1.6;
-    const a = ckView(s.x, s.y), b = ckView(tx, ty); if (a.f < CK.near && b.f < CK.near) continue;
-    const cl = ckClip([a, b, { f: b.f + 0.001, l: b.l }]); if (cl.length < 2) continue;
-    const p1 = ckProj(cl[0].f, cl[0].l, 0), p2 = ckProj(cl[1].f, cl[1].l, 0), w = clamp(s.w * (p1.s + p2.s) / 2, 1, 7);
+    const sp = Math.hypot(s.vx, s.vy, s.vz || 0), k = s.len * 1.6 / sp;
+    let A = ckView(s.x, s.y, s.z), B = ckView(s.x - s.vx * k, s.y - s.vy * k, s.z - (s.vz || 0) * k);
+    if (A.f < CK.near && B.f < CK.near) continue;
+    if (A.f < CK.near) { const t = (CK.near - A.f) / (B.f - A.f); A = { f: CK.near, l: A.l + (B.l - A.l) * t, u: A.u + (B.u - A.u) * t }; }
+    if (B.f < CK.near) { const t = (CK.near - B.f) / (A.f - B.f); B = { f: CK.near, l: B.l + (A.l - B.l) * t, u: B.u + (A.u - B.u) * t }; }
+    const p1 = ckProj(A), p2 = ckProj(B), w = clamp(s.w * (p1.s + p2.s) / 2, 1, 7);
     ctx.strokeStyle = s.col; ctx.lineWidth = w + 1.5; ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
     ctx.strokeStyle = s.core; ctx.lineWidth = w; ctx.globalAlpha = 1; ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
   }
   for (const f of fx) {
-    const q = ckPt(f.x, f.y); if (!q) continue; const k = f.life / f.max;
+    const q = ckPt(f.x, f.y, f.z || 0); if (!q) continue; const k = f.life / f.max;
     if (f.type === 'glow') glow(f.g, q.x, q.y, clamp(f.r * (0.6 + 0.4 * k) * q.s, 2, W), k);
-    else if (f.type === 'ring') { ctx.strokeStyle = f.col + (k * 0.8) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(q.x, q.y, f.r * (1 - k * k) * q.s, f.r * (1 - k * k) * q.s * CK.sq, 0, 0, 6.283); ctx.stroke(); }
+    else if (f.type === 'ring') { ctx.strokeStyle = f.col + (k * 0.8) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, f.r * (1 - k * k) * q.s, 0, 6.283); ctx.stroke(); }
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  // la cabina se mueve un poco con los giros y los impactos
   ckFrame();
   ckHUD();
 }

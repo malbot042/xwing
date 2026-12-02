@@ -22,6 +22,7 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | Entrada | Acción |
 |---------|--------|
 | W / S | Acelerar / frenar. Sin tocar nada vuelas a velocidad de crucero; nunca te paras ni vas marcha atrás |
+| Ratón arriba / abajo (cabina) | Subir / bajar. En vista cenital la altitud se ajusta sola hacia el blanco o el objetivo |
 | A / D (o ← / →) | Tonel lateral: esquiva rápida hacia ese lado; durante el giro los láseres no te tocan (gasta energía, 1 s de espera) |
 | Ratón | El morro gira hacia la mira y la nave va siempre hacia donde apunta. El punto azul delante de la nave marca hacia dónde disparan los cañones ahora mismo |
 | Clic izquierdo / J | Láser (gasta energía, se recarga sola) |
@@ -51,14 +52,17 @@ El vuelo es arcade, como un avión en la atmósfera y no como una nave en el vac
 - Cuanto más despacio vas, más cerrado giras (frena con S para ganar a un enemigo en un giro). Con turbo vas más rápido, pero giras más abierto y derrapas más.
 - Los **virajes cerrados cuestan velocidad** y en las curvas la nave **derrapa** un poco hacia fuera.
 - Al girar, la nave se inclina.
+- **Altitud:** el combate tiene tres dimensiones dentro de una capa de unos ±380 m, con techo y fondo que enderezan la nave. **Subir cuesta velocidad y picar la da** (gravedad arcade). Las naves grandes ocupan de su cubierta hacia abajo: puedes pasar rozando por encima o por debajo de ellas.
+- En vista cenital, las naves más altas se ven más grandes y lo que pasa por debajo de una nave capital queda tapado por ella. Los láseres corrigen solos la altura si el blanco está delante; en cabina esa ayuda es pequeña y tienes que apuntar tú. El panel muestra tu altitud y la del blanco (^ por encima, V por debajo) y el radar marca con un punto si un contacto está arriba o abajo.
 
 ## Vista de cabina
 
-Con **V** pasas de la vista cenital a la de cabina y vuelves; se recuerda entre partidas. El mundo sigue siendo el mismo plano 2D, pero se ve en perspectiva desde el asiento del piloto, con los ojos un poco por encima del plano:
+Con **V** pasas de la vista cenital a la de cabina y vuelves; se recuerda entre partidas. Es el mismo combate en 3D visto desde el asiento del piloto:
 
-- Los cazas se ven en escorzo, orientados según su rumbo (un poco más grandes de lo real para que se distingan), y las naves capitales, como bloques con cubierta, costados, cúpulas generadoras y torretas.
+- Los cazas se ven en escorzo según su rumbo y según los mires desde arriba o desde abajo (un poco más grandes de lo real para que se distingan), y las naves capitales, como bloques con cubierta, costados, quilla, cúpulas generadoras y torretas.
 - Estrellas y planetas al fondo giran con tu rumbo; el polvo espacial cercano da sensación de velocidad.
-- **Ratón a la izquierda o a la derecha del centro: giras hacia ese lado**, más cuanto más lejos esté. La retícula fija del centro marca hacia dónde disparan los cañones.
+- **Ratón a la izquierda o a la derecha del centro: giras hacia ese lado; arriba o abajo: subes o bajas**, más cuanto más lejos esté. La retícula fija del centro marca hacia dónde disparan los cañones.
+- El horizonte se inclina en los virajes y gira con el tonel. Una escala de cabeceo marca la línea de nivel y cada 10 grados, y el altímetro muestra altitud, velocidad vertical y el aviso de techo o fondo de combate.
 - R fija el enemigo más cercano a la dirección del ratón. El blanco lleva corchetes, blocaje y rombo de anticipación como en cenital; si queda fuera de la vista, una flecha en el borde indica hacia qué lado girar.
 - Los objetivos se marcan con un rombo y su distancia, o con una flecha si están fuera de la vista. El radar y los paneles van en la consola.
 - Cada bando tiene su cabina: montantes de la cubierta y morro del caza en la Alianza, ventana octogonal con radios en el Imperio.
