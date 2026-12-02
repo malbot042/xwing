@@ -7,9 +7,9 @@
 const hit = (x, y, w, h) => { const mx = umx(), my = umy(); return mx >= x && my >= y && mx < x + w && my < y + h; };
 const clickIn = (x, y, w, h) => pressed.lmb && hit(x, y, w, h);
 const CONTROLS = [
-  ['WASD', 'EMPUJE Y LATERAL'], ['RATON', 'APUNTA EL MORRO'], ['CLIC IZQ.', 'LASER'], ['CLIC DER. / F', 'TORPEDO / MISIL'],
+  ['W / S', 'ACELERAR / FRENAR'], ['A / D', 'TONEL (ESQUIVA)'], ['RATON', 'APUNTA EL MORRO'], ['CLIC IZQ.', 'LASER'], ['CLIC DER. / F', 'TORPEDO / MISIL'],
   ['MAYUS / ESP.', 'TURBO'], ['R · Q · E', 'BLANCO: MIRA · SIG. · ATACANTE'], ['1 · 2 · 3', 'ESCUADRA: ATACAR · CUBRIR · LIBRE'],
-  ['Z / RUEDA', 'ZOOM'], ['N · C · M', 'MINIMAPA · CRT · SONIDO'], ['P / ESC', 'PAUSA'],
+  ['Z · N · C · M', 'ZOOM · MAPA · CRT · SONIDO'], ['P / ESC', 'PAUSA'],
 ];
 
 // fondo animado del título: el espacio con cazas cruzando

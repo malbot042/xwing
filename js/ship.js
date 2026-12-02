@@ -10,10 +10,10 @@ let SID = 1;
 function spawnShip(id, side, x, y, a = 0, o = {}) {
   const t = SHIPS[id];
   const s = {
-    kind: 'ship', sid: SID++, t, id, side, fac: t.fac, x, y, vx: Math.cos(a) * t.spd * 0.4, vy: Math.sin(a) * t.spd * 0.4, a,
+    kind: 'ship', sid: SID++, t, id, side, fac: t.fac, x, y, vx: Math.cos(a) * t.spd * 0.62, vy: Math.sin(a) * t.spd * 0.62, a,
     hull: t.hull, shield: t.shield, energy: 100, torps: t.nt, cd: rand(0, 0.3), tcd: 0, gi: 0, turretCd: 0,
     target: null, lock: 0, locked: false, hitT: -9, flash: 0, shFlash: 0, kills: 0, alive: true, th: 0, boost: false,
-    in: { aim: a, th: 0, st: 0, boost: false, fire: false, torp: false },
+    in: { aim: a, th: 0, st: 0, roll: 0, spd: null, boost: false, fire: false, torp: false }, v: t.spd * 0.62, bank: 0, rollT: 0,
     ai: o.ai === false ? null : { st: 'pursue', t: 0, rt: rand(0, 1), jink: 0, off: rand(-1, 1), order: o.order || 'free', role: o.role || 'fighter' },
     name: o.name || t.name, ...o.extra,
   };
@@ -43,24 +43,36 @@ function aimPoint(t, from) {
 }
 
 // ---------- vuelo ----------
+// vuelo arcade, tipo avión: la nave siempre avanza hacia donde mira el morro,
+// sin deriva espacial. W acelera, S frena (sin marcha atrás), A/D hacen un tonel
+// lateral para esquivar y el giro es más cerrado cuanto más despacio vas
 function shipPhysics(s, dt) {
-  const t = s.t, I = s.in;
-  const boosting = I.boost && s.energy > 4 && I.th > 0.1 && t.id !== 'drone';
+  const t = s.t, I = s.in, drone = t.id === 'drone';
+  const boosting = I.boost && s.energy > 4 && I.th >= 0 && !drone && !s.rollT;
   s.boost = boosting;
-  s.a = turnTo(s.a, I.aim, t.turn * dt * (boosting ? 0.75 : 1));
-  const ca = Math.cos(s.a), sa = Math.sin(s.a), acc = t.acc * (boosting ? 1.7 : 1);
-  const th = I.th < 0 ? I.th * 0.75 : I.th, st = I.st * 0.6;
-  s.vx += (ca * th - sa * st) * acc * dt; s.vy += (sa * th + ca * st) * acc * dt;
-  // asistencia de vuelo: amortigua la deriva lateral y, sin empuje, la velocidad
-  let vf = s.vx * ca + s.vy * sa, vl = -s.vx * sa + s.vy * ca;
-  vl *= 1 - (I.st ? 0.4 : 1.7) * dt;
-  if (!I.th) vf *= 1 - 0.45 * dt;
-  vf = Math.max(vf, -t.spd * 0.45);
-  s.vx = ca * vf - sa * vl; s.vy = sa * vf + ca * vl;
-  const sp = Math.hypot(s.vx, s.vy), mx = t.spd * (boosting ? 1.55 : 1);
-  if (sp > mx) { const k = Math.max(mx / sp, 1 - 2.5 * dt); s.vx *= k; s.vy *= k; }
+  if (s.v == null) s.v = Math.hypot(s.vx, s.vy);
+  // velocidad objetivo: crucero sin tocar nada, máxima con W, mínima con S
+  const cruise = t.spd * 0.62, vmin = drone ? 0 : t.spd * 0.3, vmax = t.spd * (boosting ? 1.6 : 1);
+  let tgt = I.spd != null ? clamp(I.spd, vmin, vmax) : drone ? Math.max(0, I.th) * t.spd : I.th > 0 ? lerp(cruise, vmax, I.th) : lerp(cruise, vmin, -I.th);
+  if (boosting) tgt = vmax;
+  // tras un choque la nave pierde la velocidad de verdad
+  const real = Math.hypot(s.vx, s.vy); if (real < s.v * 0.6) s.v = real;
+  s.v = approach(s.v, tgt, (tgt > s.v ? t.acc * (boosting ? 1.8 : 1.1) : t.acc * 1.6) * dt);
+  // giro: más cerrado a baja velocidad, más abierto con turbo
+  const sf = s.v / t.spd, rate = t.turn * (1.35 - 0.45 * clamp(sf, 0, 1.6)) * (boosting ? 0.8 : 1);
+  const prevA = s.a; s.a = turnTo(s.a, I.aim, rate * dt);
+  s.bank = approach(s.bank || 0, clamp(wrap(s.a - prevA) / (rate * dt || 1), -1, 1) * 0.55, dt * 5);
+  // tonel: impulso lateral corto con un instante de invulnerabilidad a los láseres
+  s.rollCd = Math.max(0, (s.rollCd || 0) - dt);
+  if (I.roll && !s.rollT && s.rollCd <= 0 && s.energy >= 12 && !drone) { s.rollT = 0.45; s.rollDir = Math.sign(I.roll); s.rollCd = 1.1; s.energy -= 12; if (s === player) SFX.roll(); }
+  I.roll = 0;
+  let lat = 0;
+  if (s.rollT) { lat = s.rollDir * t.spd * 1.1 * Math.sin(s.rollT / 0.45 * Math.PI); s.rollT = Math.max(0, s.rollT - dt); }
+  const ca = Math.cos(s.a), sa = Math.sin(s.a);
+  const dvx = ca * s.v - sa * lat, dvy = sa * s.v + ca * lat, grip = Math.min(1, 9 * dt);
+  s.vx += (dvx - s.vx) * grip; s.vy += (dvy - s.vy) * grip;
   s.x += s.vx * dt; s.y += s.vy * dt;
-  s.th = approach(s.th, Math.max(0, I.th) + (boosting ? 0.6 : 0), dt * 4);
+  s.th = approach(s.th, clamp(s.v / t.spd - 0.2, 0, 1) + (boosting ? 0.6 : 0), dt * 4);
   if (boosting) s.energy -= 26 * dt; else s.energy = Math.min(100, s.energy + 24 * dt);
   if (t.shield && G.t - s.hitT > 3) s.shield = Math.min(t.shield, s.shield + t.shield * 0.08 * dt);
   s.cd -= dt; s.tcd -= dt; s.flash = Math.max(0, s.flash - dt * 5); s.shFlash = Math.max(0, s.shFlash - dt * 4);
@@ -208,7 +220,7 @@ function updateCap(c, dt) {
 // ---------- proyectiles ----------
 function shotHits(sh, e) {
   // devuelve [subsistema|null] si el disparo toca a la entidad
-  if (e.kind === 'ship') return segDist(e.x, e.y, sh.px, sh.py, sh.x, sh.y) < e.t.r * 0.9 ? [null] : null;
+  if (e.kind === 'ship') return !e.rollT && segDist(e.x, e.y, sh.px, sh.py, sh.x, sh.y) < e.t.r * 0.9 ? [null] : null;
   if (Math.hypot(sh.x - e.x, sh.y - e.y) > e.R + 20) return null;
   for (const g of e.gens) if (g.hp > 0) { const p = L2W(e, g.lx, g.ly); if (segDist(p.x, p.y, sh.px, sh.py, sh.x, sh.y) < 15) return [g]; }
   for (const tu of e.turrets) if (tu.hp > 0) { const p = L2W(e, tu.lx, tu.ly); if (segDist(p.x, p.y, sh.px, sh.py, sh.x, sh.y) < 8) return [tu]; }

@@ -145,6 +145,9 @@ function drawShip(s) {
   // sombra / halo de bando para distinguir amigos y enemigos
   if (s !== player && s.t.id !== 'drone') { ctx.globalAlpha = 0.18; C(0, 0, s.t.r + 4, s.side === 0 ? '#3a8aff' : '#ff3a2a'); ctx.globalAlpha = 1; }
   ctx.rotate(s.a);
+  // alabeo al girar y tonel: la nave se estrecha como si rotara sobre su eje
+  const roll = s.rollT ? Math.cos((1 - s.rollT / 0.45) * Math.PI * 2) : 1;
+  ctx.scale(1, roll * (1 - Math.abs(s.bank || 0) * 0.45) || 0.05);
   SHIP_DRAW[s.id](s.th);
   if (s.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = s.flash * 0.7; C(0, 0, s.t.r, '#ff8040'); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   ctx.restore();

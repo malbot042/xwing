@@ -52,8 +52,9 @@ function controlPlayer(dt) {
   if (pad && (Math.abs(pad.ax) + Math.abs(pad.ay) > 0.3)) I.aim = Math.atan2(pad.ay, pad.ax);
   else if (Math.hypot(wm.x - p.x, wm.y - p.y) > 6) I.aim = Math.atan2(wm.y - p.y, wm.x - p.x);
   I.th = (K('w') || K('arrowup') ? 1 : 0) - (K('s') || K('arrowdown') ? 1 : 0);
-  I.st = (K('d') ? 1 : 0) - (K('a') ? 1 : 0);
-  if (pad) { if (Math.abs(pad.my) > 0.3 || Math.abs(pad.mx) > 0.3) { I.th = clamp(-pad.my, -1, 1); I.st = clamp(pad.mx, -1, 1); } }
+  // A / D: tonel lateral (esquiva)
+  if (pressed.a || pressed.arrowleft) I.roll = -1; else if (pressed.d || pressed.arrowright) I.roll = 1;
+  if (pad) { if (Math.abs(pad.my) > 0.3) I.th = clamp(-pad.my, -1, 1); if (pressed.padroll) I.roll = pad.mx < 0 ? -1 : 1; }
   I.boost = K('shift') || K(' ');
   if (mouse.down || K('padfire') || K('j')) fireLasers(p);
   if (pressed.rmb || pressed.padtorp || pressed.f || pressed.k) {

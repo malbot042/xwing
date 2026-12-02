@@ -131,6 +131,7 @@ const SFX = {
   alarm() { tn('square', 880, 880, 0.08, 0.05); tn('square', 660, 660, 0.08, 0.05, 0.1); },
   lock() { tn('square', 1400, 1400, 0.04, 0.04); tn('square', 1900, 1900, 0.05, 0.04, 0.06); },
   locking() { tn('square', 1100, 1100, 0.025, 0.025); },
+  roll() { nz(0.35, 600, 2400, 'bandpass', 0.12, 1.2); tn('sine', 300, 700, 0.3, 0.03); },
   sw() { tn('square', 400, 600, 0.05, 0.06); },
   deny() { tn('square', 160, 120, 0.15, 0.07); },
   ok() { tn('square', 523, 523, 0.06, 0.07); tn('square', 784, 784, 0.1, 0.07, 0.07); },
@@ -205,7 +206,7 @@ function pollPad() {
   const dz = v => Math.abs(v || 0) < 0.2 ? 0 : v, b = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.5));
   pad = { mx: dz(g.axes[0]), my: dz(g.axes[1]), ax: dz(g.axes[2]), ay: dz(g.axes[3]) };
   // RT láser · LT/RB torpedo · A turbo · X fijar blanco · Y siguiente blanco · Start pausa
-  const map = { padfire: b(7), padtorp: b(6) || b(5), shift: b(0), r: b(2), q: b(3), escape: b(9), enter: b(9) || b(8) || b(0), arrowup: b(12), arrowdown: b(13), arrowleft: b(14), arrowright: b(15) };
+  const map = { padfire: b(7), padtorp: b(6) || b(5), padroll: b(4) || b(1), shift: b(0), r: b(2), q: b(3), escape: b(9), enter: b(9) || b(8) || b(0), arrowup: b(12), arrowdown: b(13), arrowleft: b(14), arrowright: b(15) };
   for (const k in map) { if (map[k] && !padKeys[k]) pressed[k] = true; padKeys[k] = map[k]; }
 }
 

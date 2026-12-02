@@ -21,9 +21,9 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 
 | Entrada | Acción |
 |---------|--------|
-| W / S | Empuje adelante / frenar y marcha atrás |
-| A / D | Deslizamiento lateral |
-| Ratón | El morro gira hacia la mira a la velocidad de maniobra de la nave. El punto azul delante de la nave marca hacia dónde disparan los cañones ahora mismo |
+| W / S | Acelerar / frenar. Sin tocar nada vuelas a velocidad de crucero; nunca te paras ni vas marcha atrás |
+| A / D (o ← / →) | Tonel lateral: esquiva rápida hacia ese lado; durante el giro los láseres no te tocan (gasta energía, 1 s de espera) |
+| Ratón | El morro gira hacia la mira y la nave va siempre hacia donde apunta. El punto azul delante de la nave marca hacia dónde disparan los cañones ahora mismo |
 | Clic izquierdo / J | Láser (gasta energía, se recarga sola) |
 | Clic derecho / F | Torpedo, misil o bomba. Con el blanco **blocado** persigue al blanco; sin blocaje sale recto |
 | Mayús / Espacio | Turbo: más velocidad y aceleración, menos maniobra; gasta energía |
@@ -35,11 +35,15 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | N · C · M | Minimapa · efecto CRT · sonido |
 | P / Esc | Pausa (continuar, reiniciar, hangar, menú) |
 
-**Mando:** stick izquierdo empuje y lateral, stick derecho apunta, RT láser, LT/RB torpedo, A turbo, X fijar blanco, Y siguiente, Start pausa.
+**Mando:** stick izquierdo acelerar/frenar, LB o B tonel hacia donde empujes el stick, stick derecho apunta, RT láser, LT/RB torpedo, A turbo, X fijar blanco, Y siguiente, Start pausa.
 
 **Blocaje:** el blanco ha de estar a menos de 1700 m y dentro de un cono delante del morro durante casi un segundo (el arco amarillo se completa y la mira pasa a rojo: *BLOCADO*). Contra naves grandes, los torpedos van solos al **generador de escudo** vivo más cercano. El rombo amarillo es el **punto de anticipación**: dispara ahí para acertar a un caza en movimiento.
 
 **Los láseres derriban torpedos y bombas enemigos**: útil para defender la estación o el convoy.
+
+## Vuelo
+
+El vuelo es arcade, como un avión y no como una nave en el vacío: la nave avanza siempre en la dirección del morro, sin derrapar ni flotar. Cuanto más despacio vas, más cerrado giras (frena con S para ganar a un enemigo en un giro), y con turbo vas más rápido pero giras más abierto. Al girar, la nave se inclina.
 
 ## Naves
 

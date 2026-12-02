@@ -55,7 +55,7 @@ function avoid(s, aim) {
 }
 function aiShip(s, dt) {
   const ai = s.ai, I = s.in, sk = skillOf(s), t = s.t;
-  I.fire = false; I.torp = false; I.st = 0; I.boost = false;
+  I.fire = false; I.torp = false; I.st = 0; I.boost = false; I.spd = null;
   ai.t -= dt; ai.rt -= dt; ai.torpT = (ai.torpT == null ? rand(6, 14) : ai.torpT) - dt;
   ai.wob = (ai.wob || 0) + dt * rand(0.5, 1.5);
   // dianas de entrenamiento
@@ -75,7 +75,7 @@ function aiShip(s, dt) {
     const k = ai.slot || 0, o = SLOTS[k % SLOTS.length], fp = L2W(lead, o[0], o[1]);
     const d = Math.hypot(fp.x - s.x, fp.y - s.y);
     if (d > 70) { I.aim = Math.atan2(fp.y - s.y, fp.x - s.x); I.th = clamp(d / 220, 0.2, 1); I.boost = d > 500; }
-    else { I.aim = lead.a; const myF = s.vx * Math.cos(lead.a) + s.vy * Math.sin(lead.a), lf = lead.vx * Math.cos(lead.a) + lead.vy * Math.sin(lead.a); I.th = clamp((lf - myF + (d > 25 ? 40 : 0)) / 60, -1, 1); }
+    else { I.aim = lead.a; const ahead = (fp.x - s.x) * Math.cos(lead.a) + (fp.y - s.y) * Math.sin(lead.a); I.spd = Math.hypot(lead.vx, lead.vy) + clamp(ahead * 1.5, -60, 60); }
     I.aim = avoid(s, I.aim); return;
   }
   if (!tg) {
@@ -90,19 +90,19 @@ function aiShip(s, dt) {
   const err = Math.sin(ai.wob * 2.3 + ai.off * 9) * sk.aim * 1.6;
   let aim = Math.atan2(lp.y - s.y, lp.x - s.x) + err;
   // reacciona a los impactos
-  if (G.t - s.hitT < 0.25 && ai.st === 'pursue' && Math.random() < 0.25 * sk.react && !isCap) { ai.st = 'evade'; ai.t = rand(0.8, 1.6); ai.ev = Math.random() < 0.5 ? 1 : -1; }
+  if (G.t - s.hitT < 0.25 && ai.st === 'pursue' && Math.random() < 0.25 * sk.react && !isCap) { ai.st = 'evade'; ai.t = rand(0.8, 1.6); ai.ev = Math.random() < 0.5 ? 1 : -1; if (Math.random() < 0.5) I.roll = ai.ev; }
   if (ai.st === 'pursue') {
     I.th = 1; I.boost = d > 900 && s.energy > 50;
     const close = isCap ? 260 : 95 + ai.off * 30;
     if (d < close && (isCap || Math.random() < dt * 3)) { ai.st = 'break'; ai.t = isCap ? rand(2.2, 3.2) : rand(0.7, 1.4); ai.ba = s.a + (Math.random() < 0.5 ? 1 : -1) * rand(1.2, 2.2); }
     // si el blanco está más cerca que el láser y casi de cara, reduce para no pasarse
-    if (!isCap && d < 220 && Math.abs(wrap(aim - s.a)) < 0.4) I.th = 0.35;
+    if (!isCap && d < 220 && Math.abs(wrap(aim - s.a)) < 0.4) I.th = -0.4;
   } else if (ai.st === 'break') {
     aim = ai.ba; I.th = 1; I.boost = s.energy > 30;
     if (ai.t <= 0) ai.st = 'pursue';
   } else if (ai.st === 'evade') {
     const src = ai.threat && ai.threat.alive ? ai.threat : tg;
-    aim = Math.atan2(s.y - src.y, s.x - src.x) + ai.ev * (0.9 + Math.sin(G.t * 5 + ai.off) * 0.6); I.th = 1; I.boost = s.energy > 25; I.st = ai.ev;
+    aim = Math.atan2(s.y - src.y, s.x - src.x) + ai.ev * (0.9 + Math.sin(G.t * 5 + ai.off) * 0.6); I.th = 1; I.boost = s.energy > 25;
     if (ai.t <= 0) ai.st = 'pursue';
   }
   I.aim = avoid(s, aim);
