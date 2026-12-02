@@ -282,16 +282,16 @@ function drawBrackets(x, y, r, col) {
   for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const cx = Math.round(x + sx * r), cy = Math.round(y + sy * r); ctx.fillRect(sx < 0 ? cx : cx - k + 1, cy, k, 1); ctx.fillRect(cx, sy < 0 ? cy : cy - k + 1, 1, k); }
 }
 function edgeArrow(wx, wy, col, label) {
-  const x = SX(wx), y = SY(wy), m = 14;
-  if (x > m && y > m && x < W - m && y < H - m) return false;
-  const a = Math.atan2(y - H / 2, x - W / 2), hw = W / 2 - m, hh = H / 2 - m, k = Math.min(hw / Math.abs(Math.cos(a) || 1e-6), hh / Math.abs(Math.sin(a) || 1e-6));
-  const ax = W / 2 + Math.cos(a) * k, ay = H / 2 + Math.sin(a) * k;
+  const x = SX(wx), y = SY(wy), m = 14, bh = H - PANEL_H, cyc = bh / 2;
+  if (x > m && y > m && x < W - m && y < bh - m) return false;
+  const a = Math.atan2(y - cyc, x - W / 2), hw = W / 2 - m, hh = bh / 2 - m, k = Math.min(hw / Math.abs(Math.cos(a) || 1e-6), hh / Math.abs(Math.sin(a) || 1e-6));
+  const ax = W / 2 + Math.cos(a) * k, ay = cyc + Math.sin(a) * k;
   ctx.save(); ctx.translate(ax, ay); ctx.rotate(a); P([[6, 0], [-3, -4], [-3, 4]], col); ctx.restore();
   const d = Math.round(Math.hypot(wx - player.x, wy - player.y) / 10);
-  text((label ? label + ' ' : '') + d + 'M', clamp(ax - Math.cos(a) * 18, 20, W - 20), clamp(ay - Math.sin(a) * 12 - 2, 8, H - 10), col, 1, 'center');
+  text((label ? label + ' ' : '') + d + 'M', clamp(ax - Math.cos(a) * 18, 20, W - 20), clamp(ay - Math.sin(a) * 12 - 2, 8, bh - 10), col, 1, 'center');
   return true;
 }
-function drawRadar(cx, cy, R0) {
+function drawRadar(cx, cy, R0, inPanel) {
   const p = player, range = 2200, rot = -p.a - Math.PI / 2;
   ctx.fillStyle = 'rgba(2,8,20,0.78)'; ctx.beginPath(); ctx.arc(cx, cy, R0 + 2, 0, 6.283); ctx.fill();
   ctx.strokeStyle = '#1d3a5a'; ctx.lineWidth = 1; for (const k of [1, 0.5]) { ctx.beginPath(); ctx.arc(cx, cy, R0 * k, 0, 6.283); ctx.stroke(); }
@@ -306,12 +306,12 @@ function drawRadar(cx, cy, R0) {
   for (const w of G.waypts) if (!w.ent) blip(w.x, w.y, w.col, 3);
   if (p.target && p.target.alive) { ctx.globalAlpha = (G.t * 4 | 0) % 2 ? 1 : 0.4; blip(p.target.x, p.target.y, '#ffd23a', 3); ctx.globalAlpha = 1; }
   P([[cx, cy - 4], [cx - 3, cy + 3], [cx + 3, cy + 3]], '#e8f0ff');
-  text('RADAR', cx, cy + R0 + 4, '#5a7aa0', 1, 'center');
+  if (!inPanel) text('RADAR', cx, cy + R0 + 4, '#5a7aa0', 1, 'center');
 }
-function drawMinimap(x0, y0, S) {
-  const p = player || G.spectate, range = 7000, k = S / (range * 2);
-  box(x0, y0, S, S, 'rgba(2,8,20,0.8)');
-  const mx = wx => x0 + S / 2 + (wx - G.cam.x) * k, my = wy => y0 + S / 2 + (wy - G.cam.y) * k;
+function drawMinimap(x0, y0, S, inPanel) {
+  const p = player && player.alive ? player : G.spectate || player, range = 7000, k = S / (range * 2), cxw = p ? p.x : G.cam.x, cyw = p ? p.y : G.cam.y;
+  box(x0, y0, S, S, 'rgba(2,8,20,0.8)', '#16223a');
+  const mx = wx => x0 + S / 2 + (wx - cxw) * k, my = wy => y0 + S / 2 + (wy - cyw) * k;
   const inb = (x, y) => x >= x0 + 1 && y >= y0 + 1 && x < x0 + S - 1 && y < y0 + S - 1;
   // zona de asteroides de la misión
   if (G.field) { ctx.strokeStyle = 'rgba(160,140,110,0.4)'; ctx.beginPath(); ctx.arc(mx(G.field.x), my(G.field.y), G.field.r * k, 0, 6.283); ctx.stroke(); }
@@ -362,37 +362,96 @@ function drawHUD(ck) {
   }
   // daño recibido: viñeta roja
   if (G.hurt > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.6); g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(255,30,20,${G.hurt * 0.45})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-  // objetivos y radio
-  let y = 6; text(MODES[G.modeI].name + (G.mode === 'mission' ? ' · ' + MISSIONS[G.missionI].name : ''), 6, y, F.ui); y += 9;
-  for (const o of G.objs) if (o) { text(o, 6, y, '#c8d0e0'); y += 8; }
-  y += 4;
+  // radio (arriba a la izquierda), avisos y titulares
+  let y = 6;
   for (const m of G.msgs) { const a = clamp(m.t, 0, 1); ctx.globalAlpha = a; if (m.who) { const w = text(m.who + ':', 6, y, '#ffd23a'); text(m.txt, 6 + w + 4, y, m.col); } else text(m.txt, 6, y, m.col); ctx.globalAlpha = 1; y += 8; }
   if (G.toast) text(G.toast.t, W / 2, H / 2 + 46, '#ffd23a', 1, 'center');
   if (G.banner) { const b = G.banner, a = clamp(b.t, 0, 1); ctx.globalAlpha = a; text(b.txt, W / 2, H * 0.24, b.col, 3, 'center'); if (b.sub) text(b.sub, W / 2, H * 0.24 + 20, '#e8ecff', 1, 'center'); ctx.globalAlpha = 1; }
-  if (OPTS.mini && !ck) drawMinimap(W - 106, 6, 100);
+  if (p && !p.alive) text('DERRIBADO', W / 2, H - PANEL_H - 22, '#ff4a3a', 2, 'center');
+  drawPanel(ck);
+}
+
+// ---------- panel de mando (franja inferior) ----------
+// NAVE · ARMAS · RADAR · MAPA · BLANCO · MISION: toda la información en una franja baja
+const PANEL_H = 64;
+const trunc = (s, n) => { s = norm(s); return s.length > n ? s.slice(0, Math.max(1, n - 1)) + '.' : s; };
+function pbar(x, y, w, f, col, lab, labCol, val) {
+  text(lab, x, y, labCol); bar(x + 14, y + 1, w - 14 - (val != null ? 15 : 0), 3, f, col, '#101a30');
+  if (val != null) text(String(val), x + w, y, '#c8d0e0', 1, 'right', null);
+}
+function drawPanel(ck) {
+  const p = player, F = FAC[G.fac], y0 = H - PANEL_H;
+  ctx.fillStyle = 'rgba(3,6,14,0.93)'; ctx.fillRect(0, y0, W, PANEL_H);
+  ctx.fillStyle = F.col; ctx.globalAlpha = 0.6; ctx.fillRect(0, y0, W, 1); ctx.globalAlpha = 1;
+  ctx.fillStyle = '#16223a'; ctx.fillRect(0, y0 + 1, W, 1);
+  // anchos: la misión se queda con lo que sobra; en pantallas estrechas se quita el mapa
+  let wN = 112, wA = 84, wR = 62, wM = 62, wB = 114;
+  let wO = W - wN - wA - wR - wM - wB; if (wO < 96 || !OPTS.mini) { wO += wM; wM = 0; }
+  const sec = []; let x = 0;
+  for (const w of [wN, wA, wR, wM, wB, wO]) { sec.push(x); x += w; }
+  const sep = xx => { ctx.fillStyle = '#16223a'; ctx.fillRect(xx, y0 + 4, 1, PANEL_H - 8); };
+  for (const k of [1, 2, 3, 4, 5]) if (!(k === 4 && !wM)) sep(sec[k]);
+  const head = (xx, t) => text(t, xx + 5, y0 + 5, '#4a6a90');
+  // --- NAVE
+  let xx = sec[0] + 5, yy = y0 + 5;
   if (!p) return;
-  if (!p.alive) { text('DERRIBADO', W / 2, H - 40, '#ff4a3a', 2, 'center'); return; }
-  // panel de la nave
-  const bx = 6, by = H - 62; box(bx, by, 150, 56);
-  text(p.t.name + ' · ' + p.name, bx + 5, by + 4, F.ui);
-  let yy = by + 13;
-  if (p.t.shield) { text('ESCUDO', bx + 5, yy, '#7fd0ff'); bar(bx + 40, yy, 104, 5, p.shield / p.t.shield, '#5ab0ff'); yy += 9; }
-  const hf = p.hull / p.maxHull; text('CASCO', bx + 5, yy, '#c8d0e0'); bar(bx + 40, yy, 104, 5, hf, hf > 0.5 ? '#7dff3a' : hf > 0.25 ? '#ffd23a' : (G.t * 4 | 0) % 2 ? '#ff4a3a' : '#802020'); yy += 9;
-  text('ENERGIA', bx + 5, yy, '#ffe080'); bar(bx + 40, yy, 104, 5, p.energy / 100, p.boost ? '#ffffff' : '#ffd23a'); yy += 9;
-  const sp = Math.hypot(p.vx, p.vy, p.vz); text('VEL ' + Math.round(sp) + (p.boost ? ' TURBO' : '') + ' · ALT ' + (p.z > 0 ? '+' : '') + Math.round(p.z / 10), bx + 5, yy, p.boost ? '#ffffff' : '#8a9ab0'); text('DERRIBOS ' + p.kills, bx + 145, yy, '#8a9ab0', 1, 'right');
-  // panel de armas y blanco
-  const rx = W - 156, ry = H - 62; box(rx, ry, 150, 56);
+  text(trunc(p.t.name, 15), xx, yy, F.ui); text('X' + p.kills, sec[0] + wN - 5, yy, '#8a9ab0', 1, 'right'); yy += 9;
+  if (!p.alive) { text('DERRIBADO', xx, yy + 8, '#ff4a3a'); if (alive(0).length && G.mode !== 'duel' && G.mode !== 'train') text('ENTER: OTRA NAVE', xx, yy + 18, '#ffd23a'); }
+  else {
+    const W1 = wN - 10, hf = p.hull / p.maxHull;
+    if (p.t.shield) pbar(xx, yy, W1, p.shield / p.t.shield, '#5ab0ff', 'ES', '#7fd0ff', Math.round(p.shield)); else text('SIN ESCUDOS', xx, yy, '#3a4a60');
+    yy += 8;
+    pbar(xx, yy, W1, hf, hf > 0.5 ? '#7dff3a' : hf > 0.25 ? '#ffd23a' : (G.t * 4 | 0) % 2 ? '#ff4a3a' : '#802020', 'CA', '#c8d0e0', Math.round(p.hull)); yy += 8;
+    pbar(xx, yy, W1, p.energy / 100, p.boost ? '#ffffff' : '#ffd23a', 'EN', '#ffe080', Math.round(p.energy)); yy += 9;
+    const sp = Math.round(Math.hypot(p.vx, p.vy, p.vz)), zt = Math.round(p.z / 10), vz = Math.round(p.vz / 10);
+    text('VEL ' + sp, xx, yy, p.boost ? '#ffffff' : '#8a9ab0'); if (p.boost) text('TURBO', sec[0] + wN - 5, yy, '#ffffff', 1, 'right'); yy += 8;
+    text('ALT ' + (zt > 0 ? '+' : '') + zt, xx, yy, Math.abs(p.z) > ZMAX - 40 ? '#ff4a3a' : '#8a9ab0');
+    text((vz > 0 ? '^' : vz < 0 ? 'V' : '=') + Math.abs(vz), xx + 50, yy, vz > 2 ? '#7dff3a' : vz < -2 ? '#ffd23a' : '#8a9ab0');
+    bar(sec[0] + wN - 22, yy + 1, 17, 3, (p.z + ZMAX) / (ZMAX * 2), '#5ab0ff', '#101a30');
+  }
+  // --- ARMAS
+  xx = sec[1] + 5; yy = y0 + 5; head(sec[1], 'ARMAS'); yy += 9;
+  const g = p.t.gun, ready = p.cd <= 0 && p.energy >= g.cost;
+  text('LASER X' + p.t.link, xx, yy, ready ? '#ff8a6a' : '#6a4a40'); C(sec[1] + wA - 8, yy + 2, 2, ready ? '#7dff3a' : '#3a3a3a'); yy += 9;
   const td = TORP[p.t.torp];
-  if (td) { text(td.short + ' ' + p.torps, rx + 5, ry + 4, p.torps ? td.col : '#6a3a3a'); for (let i = 0; i < p.t.nt; i++) R(rx + 72 + (i % 12) * 6, ry + 4 + (i >= 12 ? 4 : 0), 4, 3, i < p.torps ? td.col : '#22283a'); if (p.torps < p.t.nt) { const i = p.torps; ctx.fillStyle = td.col; ctx.fillRect(rx + 72 + (i % 12) * 6, ry + 4 + (i >= 12 ? 4 : 0), Math.round(4 * (p.torpR || 0)), 3); } }
-  const t = p.target;
+  if (td) {
+    text(td.short + ' ' + p.torps, xx, yy, p.torps ? td.col : '#6a3a3a'); yy += 7;
+    const per = Math.min(p.t.nt, 12), pw = Math.floor((wA - 10) / per);
+    for (let i = 0; i < p.t.nt; i++) { const px = xx + (i % per) * pw, py = yy + (i >= per ? 4 : 0); R(px, py, pw - 2, 3, i < p.torps ? td.col : '#22283a'); if (i === p.torps) { ctx.fillStyle = td.col; ctx.globalAlpha = 0.6; ctx.fillRect(px, py, Math.round((pw - 2) * (p.torpR || 0)), 3); ctx.globalAlpha = 1; } }
+    yy += p.t.nt > per ? 10 : 6;
+  }
+  text(p.locked ? 'BLOCADO' : p.lock > 0 ? 'BLOCANDO ' + Math.round(p.lock * 100) : 'SIN BLOCAJE', xx, yy, p.locked ? '#ff4a3a' : p.lock > 0 ? '#ffd23a' : '#4a5a70'); yy += 8;
+  text('TONEL', xx, yy, (p.rollCd || 0) > 0 ? '#3a4a60' : '#7fd0ff'); if (G.wingOrders) text(({ attack: 'ATQ', cover: 'CUB', free: 'LIB' })[G.order], sec[1] + wA - 5, yy, '#8a9ab0', 1, 'right');
+  // --- RADAR
+  const rcx = sec[2] + wR / 2, rcy = y0 + PANEL_H / 2 + 1;
+  drawRadar(rcx, rcy, 26, true);
+  // --- MAPA
+  if (wM) drawMinimap(sec[3] + 3, y0 + 4, wM - 6, true);
+  // --- BLANCO
+  xx = sec[4] + 5; yy = y0 + 5; head(sec[4], 'BLANCO'); yy += 9;
+  const t = p.target, nB = Math.floor((wB - 10) / 4);
   if (t && t.alive) {
-    const d = Math.round(dist(p, t) / 10);
-    const dz = Math.round((zOf(t) - p.z) / 10);
-    text((t.kind === 'cap' ? t.name : t.t.name) + ' ' + d + 'M' + (Math.abs(dz) > 2 ? (dz > 0 ? ' ^' : ' V') + Math.abs(dz) : ''), rx + 5, ry + 14, '#ffd23a');
-    if (t.kind === 'ship') { if (t.t.shield) { bar(rx + 5, ry + 23, 140, 4, t.shield / t.t.shield, '#5ab0ff'); } bar(rx + 5, ry + 29, 140, 4, t.hull / t.maxHull, '#ff6a3a'); }
-    else { bar(rx + 5, ry + 23, 140, 4, t.hull / t.max, '#ff6a3a'); if (t.gens.length) text('GENERADORES ' + t.gens.filter(g => g.hp > 0).length + '/' + t.gens.length, rx + 5, ry + 29, genAlive(t) ? '#7fd0ff' : '#6a7a8a'); }
-    text(p.locked ? 'BLOCADO' : p.lock > 0 ? 'BLOCANDO ' + Math.round(p.lock * 100) + '%' : 'SIN BLOCAJE', rx + 5, ry + 38, p.locked ? '#ff4a3a' : '#8a9ab0');
-  } else text('SIN BLANCO · R FIJAR', rx + 5, ry + 14, '#6a7a8a');
-  text('R BLANCO · Q SIG. · E ATACANTE', rx + 5, ry + 47, '#4a5a70');
-  drawRadar(W / 2, H - 42, 34);
+    const d = Math.round(dist(p, t) / 10), dz = Math.round((zOf(t) - p.z) / 10), hostile = isFoe(p, t);
+    text(trunc(t.kind === 'cap' ? t.name : t.t.name, nB), xx, yy, hostile ? '#ffd23a' : '#7fd0ff'); yy += 8;
+    text(d + 'M' + (Math.abs(dz) > 2 ? (dz > 0 ? ' ^' : ' V') + Math.abs(dz) : ''), xx, yy, '#c8d0e0');
+    if (t.kind === 'ship' && t.ai && t.ai.tgt === p) text('TE ATACA', sec[4] + wB - 5, yy, (G.t * 3 | 0) % 2 ? '#ff4a3a' : '#802020', 1, 'right');
+    yy += 8;
+    if (t.kind === 'ship') {
+      if (t.t.shield) pbar(xx, yy, wB - 10, t.shield / t.t.shield, '#5ab0ff', 'ES', '#7fd0ff'); else text('SIN ESCUDOS', xx, yy, '#3a4a60');
+      yy += 8; pbar(xx, yy, wB - 10, t.hull / t.maxHull, '#ff6a3a', 'CA', '#c8d0e0'); yy += 8;
+    } else {
+      pbar(xx, yy, wB - 10, t.hull / t.max, '#ff6a3a', 'CA', '#c8d0e0'); yy += 8;
+      if (t.gens.length) { const n = t.gens.filter(g => g.hp > 0).length; text('GENERADORES ' + n + '/' + t.gens.length, xx, yy, n ? '#7fd0ff' : '#6a7a8a'); }
+      else text('TORRETAS ' + t.turrets.filter(q => q.hp > 0).length, xx, yy, '#8a9ab0');
+      yy += 8;
+    }
+    bar(xx, yy + 1, wB - 10, 2, p.lock, p.locked ? '#ff4a3a' : '#ffd23a', '#101a30');
+  } else { text('SIN BLANCO', xx, yy, '#4a5a70'); yy += 9; text('R  EN LA MIRA', xx, yy, '#4a6a90'); yy += 8; text('Q  SIGUIENTE', xx, yy, '#4a6a90'); yy += 8; text('E  QUIEN ATACA', xx, yy, '#4a6a90'); }
+  // --- MISION
+  xx = sec[5] + 5; yy = y0 + 5;
+  const nO = Math.floor((wO - 10) / 4), tt = Math.round(G.time);
+  text(trunc(G.mode === 'mission' ? MISSIONS[G.missionI].name : MODES[G.modeI].name, nO - 6), xx, yy, F.ui);
+  text(Math.floor(tt / 60) + ':' + String(tt % 60).padStart(2, '0'), sec[5] + wO - 5, yy, '#8a9ab0', 1, 'right'); yy += 9;
+  for (const o of G.objs) { if (!o || yy > H - 10) continue; text(trunc(o, nO), xx, yy, '#c8d0e0'); yy += 8; }
+  if (yy <= H - 10) { const a = alive(0).length, e = alive(1).length; text('ALIADOS ' + a + ' · ENEMIGOS ' + e, xx, H - 10, '#4a6a90'); }
 }

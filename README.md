@@ -43,6 +43,19 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 
 **Los láseres derriban torpedos y bombas enemigos**: útil para defender la estación o el convoy.
 
+## Panel de mando
+
+Toda la información va en una franja baja en la parte inferior (en las dos vistas); arriba solo quedan los mensajes de radio y los avisos.
+
+| Sección | Qué muestra |
+|---------|-------------|
+| NAVE | Modelo y derribos; escudo (ES), casco (CA) y energía (EN) con barra y valor; velocidad y TURBO; altitud, velocidad vertical (^ sube, V baja) y posición en la capa de combate (en rojo cerca del techo o del fondo) |
+| ARMAS | Láser (cuántos cañones por disparo y luz verde si está listo); torpedos, misiles o bombas que quedan, con la casilla que se recarga llenándose; estado del blocaje; tonel disponible y orden de la escuadra (ATQ, CUB, LIB) |
+| RADAR | Contactos alrededor con el morro hacia arriba |
+| MAPA | 14 km alrededor, norte arriba, con naves capitales y objetivos. N lo oculta (en pantallas estrechas se oculta solo) |
+| BLANCO | Nombre, distancia y altura relativa, aviso TE ATACA, escudo y casco; en naves grandes, generadores o torretas; y la barra de blocaje. Sin blanco, recuerda R, Q y E |
+| MISIÓN | Modo o misión y tiempo, objetivos y recuento de aliados y enemigos |
+
 ## Vuelo
 
 El vuelo es arcade, como un avión en la atmósfera y no como una nave en el vacío:

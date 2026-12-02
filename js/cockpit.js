@@ -204,14 +204,6 @@ function ckHUD() {
   // morro: hacia dónde apunta la nave
   const cpn = Math.cos(p.pitch), nq = ckPt(p.x + Math.cos(p.a) * cpn * 900, p.y + Math.sin(p.a) * cpn * 900, p.z + Math.sin(p.pitch) * 900);
   if (nq) { const nx = nq.x, ny = nq.y; ctx.strokeStyle = 'rgba(160,220,255,0.6)'; ctx.beginPath(); ctx.moveTo(nx - 10, ny); ctx.lineTo(nx - 4, ny + 4); ctx.lineTo(nx, ny); ctx.lineTo(nx + 4, ny + 4); ctx.lineTo(nx + 10, ny); ctx.stroke(); }
-  // altímetro y variómetro
-  const zt = Math.round(p.z / 10), vz = Math.round(p.vz / 10);
-  const ay = H - 100;
-  box(6, ay, 46, 30, 'rgba(2,8,20,0.7)');
-  const ax = 10;
-  text('ALT', ax, ay + 4, '#7fd0ff'); text((zt > 0 ? '+' : '') + zt, ax + 38, ay + 4, '#e8ecff', 1, 'right');
-  text('V', ax, ay + 13, '#7fd0ff'); text((vz > 0 ? '+' : '') + vz, ax + 38, ay + 13, vz > 2 ? '#7dff3a' : vz < -2 ? '#ffd23a' : '#e8ecff', 1, 'right');
-  bar(ax, ay + 23, 38, (p.z + ZMAX) / (ZMAX * 2), Math.abs(p.z) > ZMAX - 40 ? '#ff4a3a' : '#5ab0ff');
   // enemigos: marcas
   for (const e of ents) if (e.alive && e.kind === 'ship' && e.side === 1 && e !== p.target) { const q = ckPt(e.x, e.y, e.z); if (ckOnScreen(q) && q.f < 2500) drawBrackets(q.x, q.y, Math.max(5, e.t.r * CK.big * q.s), 'rgba(255,74,58,0.55)'); }
   // objetivos
