@@ -112,7 +112,7 @@ function auInit() {
   AU.mus = a.createGain(); AU.mus.gain.value = 0.14; AU.mus.connect(comp);
   const len = a.sampleRate; AU.nb = a.createBuffer(1, len, a.sampleRate); const d = AU.nb.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   // zumbido continuo del motor (sube con el empuje)
-  const s = a.createBufferSource(); s.buffer = AU.nb; s.loop = true; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 300; f.Q.value = 0.7; const g = a.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(AU.sfx); s.start(); AU.engG = g; AU.engF = f;
+  const s = a.createBufferSource(); s.buffer = AU.nb; s.loop = true; const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160; f.Q.value = 0.5; const g = a.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(AU.sfx); s.start(); AU.engG = g; AU.engF = f;
   startMusic();
 }
 function nz(dur, f0, f1, type, vol, q = 1, delay = 0) { const a = AU.ctx; if (!a || vol < 0.003) return; const t = a.currentTime + delay; const s = a.createBufferSource(); s.buffer = AU.nb; const f = a.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(f); f.connect(g); g.connect(AU.sfx); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05); }
@@ -142,7 +142,7 @@ const SFX = {
   win() { [523, 659, 784, 1046].forEach((f, i) => tn('square', f, f, 0.18, 0.07, i * 0.12)); },
   lose() { [392, 330, 262, 196].forEach((f, i) => tn('square', f, f * 0.98, 0.22, 0.07, i * 0.16)); },
 };
-function setEngine(th, boost) { if (!AU.engG) return; const t = AU.ctx.currentTime; AU.engG.gain.setTargetAtTime(0.05 + th * 0.12 + (boost ? 0.12 : 0), t, 0.08); AU.engF.frequency.setTargetAtTime(240 + th * 180 + (boost ? 260 : 0), t, 0.1); }
+function setEngine(th, boost) { if (!AU.engG) return; const t = AU.ctx.currentTime; AU.engG.gain.setTargetAtTime(boost ? 0.06 : th * 0.012, t, 0.15); AU.engF.frequency.setTargetAtTime(boost ? 260 : 140, t, 0.2); }
 function engineOff() { if (AU.engG) AU.engG.gain.setTargetAtTime(0, AU.ctx.currentTime, 0.05); }
 function toggleMute() { AU.on = !AU.on; store.set('sound', AU.on); applyVolume(); }
 function vol(x, y) { if (typeof G === 'undefined' || !G.cam) return 1; const d = Math.hypot(x - G.cam.x, y - G.cam.y); return clamp(1.15 - d / 650, 0, 1); }
