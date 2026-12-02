@@ -30,21 +30,24 @@ function drawTitleBG() {
 function drawShipBig(id, x, y, sc, a) { ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.rotate(a); SHIP_DRAW[id](0.7 + Math.sin(G.t * 3) * 0.3); ctx.restore(); }
 
 // ---------- menú principal ----------
+// cuatro modos y las opciones
+const MENU_N = 5;
+function menuGo(i) { G.menuSel = i; SFX.ok(); if (i === 4) { openOptions('menu'); return; } G.modeI = i; G.state = 'hangar'; G.hgRow = 0; }
 function updateMenu() {
-  if (pressed.arrowup || pressed.w) { G.menuSel = (G.menuSel + 3) % 4; SFX.sw(); }
-  if (pressed.arrowdown || pressed.s) { G.menuSel = (G.menuSel + 1) % 4; SFX.sw(); }
-  for (let i = 0; i < 4; i++) if (pressed[String(i + 1)]) { G.menuSel = i; G.modeI = i; G.state = 'hangar'; G.hgRow = 0; SFX.ok(); }
-  if (pressed.enter) { G.modeI = G.menuSel; G.state = 'hangar'; G.hgRow = 0; SFX.ok(); }
+  if (pressed.arrowup || pressed.w) { G.menuSel = (G.menuSel + MENU_N - 1) % MENU_N; SFX.sw(); }
+  if (pressed.arrowdown || pressed.s) { G.menuSel = (G.menuSel + 1) % MENU_N; SFX.sw(); }
+  for (let i = 0; i < MENU_N; i++) if (pressed[String(i + 1)]) { menuGo(i); return; }
+  if (pressed.enter) menuGo(G.menuSel);
 }
 function drawMenu() {
   const t = 'XWING';
   text(t, W / 2, 26, '#000', 7, 'center', null);
   text(t, W / 2 - 1, 24, '#ffd23a', 7, 'center', '#a05a10');
   text('COMBATE ESPACIAL EN 3D · ALIANZA CONTRA IMPERIO', W / 2, 68, '#9fb0d0', 1, 'center');
-  for (let i = 0; i < 4; i++) {
-    const y = 90 + i * 22, sel = i === G.menuSel, m = MODES[i];
-    if (hit(W / 2 - 110, y - 3, 220, 18)) { if (mouse.moved && G.menuSel !== i) { G.menuSel = i; } if (pressed.lmb) { G.modeI = i; G.state = 'hangar'; G.hgRow = 0; SFX.ok(); } }
-    box(W / 2 - 110, y - 3, 220, 18, sel ? 'rgba(60,40,10,0.85)' : 'rgba(2,6,18,0.7)', sel ? '#ffd23a' : '#1d2c48');
+  for (let i = 0; i < MENU_N; i++) {
+    const y = 84 + i * 19, sel = i === G.menuSel, m = i < 4 ? MODES[i] : { name: 'OPCIONES', desc: 'MUSICA Y EFECTOS POR SEPARADO, CRT, CAMPO DE VISION, RESOLUCION Y MAPA' };
+    if (hit(W / 2 - 110, y - 3, 220, 16)) { if (mouse.moved && G.menuSel !== i) { G.menuSel = i; } if (pressed.lmb) { menuGo(i); return; } }
+    box(W / 2 - 110, y - 3, 220, 16, sel ? 'rgba(60,40,10,0.85)' : 'rgba(2,6,18,0.7)', sel ? '#ffd23a' : '#1d2c48');
     text('[' + (i + 1) + '] ' + m.name, W / 2 - 102, y + 2, sel ? '#ffd23a' : '#c8d0e0', 1);
     if (sel) text(m.desc, W / 2, 182, '#e8ecff', 1, 'center');
   }
@@ -133,26 +136,74 @@ function drawHangar() {
 }
 
 // ---------- pausa ----------
-const PAUSE = ['CONTINUAR', 'REINICIAR', 'HANGAR', 'MENU'];
+const PAUSE = ['CONTINUAR', 'REINICIAR', 'OPCIONES', 'HANGAR', 'MENU'];
 function updatePause() {
   if (pressed.escape || pressed.p) { G.state = 'play'; return; }
-  if (pressed.arrowup || pressed.w) { G.pauseSel = (G.pauseSel + 3) % 4; SFX.sw(); }
-  if (pressed.arrowdown || pressed.s) { G.pauseSel = (G.pauseSel + 1) % 4; SFX.sw(); }
+  if (pressed.arrowup || pressed.w) { G.pauseSel = (G.pauseSel + PAUSE.length - 1) % PAUSE.length; SFX.sw(); }
+  if (pressed.arrowdown || pressed.s) { G.pauseSel = (G.pauseSel + 1) % PAUSE.length; SFX.sw(); }
   if (pressed.enter) pauseAct(G.pauseSel);
 }
-function pauseAct(i) { SFX.ok(); if (i === 0) G.state = 'play'; else if (i === 1) startGame(); else { engineOff(); G.state = i === 2 ? 'hangar' : 'menu'; } }
+function pauseAct(i) { SFX.ok(); if (i === 0) G.state = 'play'; else if (i === 1) startGame(); else if (i === 2) openOptions('pause'); else { engineOff(); G.state = i === 3 ? 'hangar' : 'menu'; } }
 function drawPause() {
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; fullRect();
   text('PAUSA', W / 2, 20, '#ffd23a', 3, 'center');
   PAUSE.forEach((n, i) => {
-    const y = 56 + i * 20, sel = i === G.pauseSel;
+    const y = 48 + i * 18, sel = i === G.pauseSel;
     if (hit(W / 2 - 70, y - 4, 140, 16)) { if (mouse.moved) G.pauseSel = i; if (pressed.lmb) pauseAct(i); }
     box(W / 2 - 70, y - 4, 140, 16, sel ? 'rgba(60,40,10,0.9)' : 'rgba(2,6,18,0.85)', sel ? '#ffd23a' : '#1d2c48');
     text(n, W / 2, y + 2, sel ? '#ffd23a' : '#c8d0e0', 1, 'center');
   });
   box(40, 141, W - 80, 70);
   CONTROLS.forEach(([k, d], i) => { const x = 46 + (i % 2) * 198, y = 146 + (i >> 1) * 11; text(k, x, y, '#ffd23a'); text(d, x + 54, y, '#a8b4c8'); });
-  text('VISION: ' + Math.round(CK.fovs[OPTS.fovI | 0] * 57.3) + ' GRADOS · CRT: ' + (OPTS.crt ? 'SI' : 'NO') + ' · SONIDO: ' + (AU.on ? 'SI' : 'NO'), W / 2, 216, '#8a9ab0', 1, 'center');
+  text('MUSICA ' + OPTS.mus + ' · EFECTOS ' + OPTS.sfx + ' · VISION ' + Math.round(CK.fovs[OPTS.fovI | 0] * 57.3) + ' GRADOS · CRT ' + (OPTS.crt ? 'SI' : 'NO') + ' · SONIDO ' + (AU.on ? 'SI' : 'NO'), W / 2, 216, '#8a9ab0', 1, 'center');
+}
+
+// ---------- opciones (desde el menú o la pausa) ----------
+const OPT_ROWS = ['mus', 'sfx', 'snd', 'crt', 'fov', 'res', 'map', 'back'];
+function openOptions(from) { G.optFrom = from; G.optSel = 0; G.state = 'options'; }
+function closeOptions() { saveOpts(); G.state = G.optFrom === 'pause' ? 'pause' : 'menu'; SFX.sw(); }
+function optChange(r, d) {
+  if (r === 'mus') OPTS.mus = clamp(OPTS.mus + d, 0, 10);
+  else if (r === 'sfx') OPTS.sfx = clamp(OPTS.sfx + d, 0, 10);
+  else if (r === 'snd') { toggleMute(); }
+  else if (r === 'crt') { const L = [0, 4, 8], i = L.indexOf(OPTS.crt); OPTS.crt = L[clamp((i < 0 ? 2 : i) + d, 0, 2)]; }
+  else if (r === 'fov') OPTS.fovI = clamp((OPTS.fovI | 0) + d, 0, CK.fovs.length - 1);
+  else if (r === 'res') G.zoomTo = clamp(ZI + d, 0, ZOOMS.length - 1);   // se aplica fuera del dibujo (ui() restaura W y H)
+  else if (r === 'map') OPTS.mini = !OPTS.mini;
+  else return;
+  saveOpts(); SFX.sw();   // el pitido ya suena con el volumen de efectos nuevo
+}
+function updateOptions() {
+  if (G.zoomTo != null) { setZoom(G.zoomTo); G.zoomTo = null; }
+  const n = OPT_ROWS.length;
+  if (pressed.escape || pressed.p) { closeOptions(); return; }
+  if (pressed.arrowup || pressed.w) { G.optSel = (G.optSel + n - 1) % n; SFX.sw(); }
+  if (pressed.arrowdown || pressed.s) { G.optSel = (G.optSel + 1) % n; SFX.sw(); }
+  const r = OPT_ROWS[G.optSel];
+  if (pressed.arrowleft || pressed.a) optChange(r, -1);
+  if (pressed.arrowright || pressed.d) optChange(r, 1);
+  if (pressed.enter) { if (r === 'back') closeOptions(); else optChange(r, 1); }
+}
+function drawOptions() {
+  if (G.optFrom === 'pause') { ctx.fillStyle = 'rgba(0,0,0,0.7)'; fullRect(); }
+  text('OPCIONES', W / 2, 14, '#ffd23a', 3, 'center');
+  const crtN = { 0: 'NO', 4: 'SUAVE', 8: 'FUERTE' }[OPTS.crt] || 'SI';
+  const vals = {
+    mus: ['MUSICA', OPTS.mus], sfx: ['EFECTOS', OPTS.sfx], snd: ['SONIDO', AU.on ? 'SI' : 'NO (M)'], crt: ['EFECTO CRT', crtN],
+    fov: ['CAMPO DE VISION', Math.round(CK.fovs[OPTS.fovI | 0] * 57.3) + ' GRADOS'], res: ['RESOLUCION', ZOOMS[ZI][2] + ' ' + ZOOMS[ZI][0] + 'X' + ZOOMS[ZI][1]],
+    map: ['MAPA DEL PANEL', OPTS.mini ? 'SI' : 'NO'], back: ['', '» VOLVER «'],
+  };
+  OPT_ROWS.forEach((r, i) => {
+    const y = 46 + i * 21, sel = i === G.optSel, [lab, v] = vals[r], bx = W / 2 - 150, bw = 300;
+    if (hit(bx, y - 4, bw, 17)) { if (mouse.moved) G.optSel = i; if (pressed.lmb) { G.optSel = i; if (r === 'back') { closeOptions(); return; } optChange(r, umx() < W / 2 + 20 ? -1 : 1); } }
+    box(bx, y - 4, bw, 17, sel ? 'rgba(60,40,10,0.85)' : 'rgba(2,6,18,0.8)', sel ? '#ffd23a' : '#1d2c48');
+    if (r === 'back') { text(v, W / 2, y + 2, sel ? '#7dff3a' : '#c8d0e0', 1, 'center'); return; }
+    text(lab, bx + 8, y + 2, '#8a9ab0');
+    text('<', W / 2 - 14, y + 2, sel ? '#ffd23a' : '#4a5a70'); text('>', bx + bw - 10, y + 2, sel ? '#ffd23a' : '#4a5a70');
+    if (typeof v === 'number') { for (let k = 0; k < 10; k++) R(W / 2 - 4 + k * 10, y, 8, 5, k < v ? (r === 'mus' ? '#7fd0ff' : '#ffb040') : '#1a2436'); text(String(v), bx + bw - 22, y + 2, '#ffffff', 1, 'right'); }
+    else text(v, W / 2 + 54, y + 2, sel ? '#ffffff' : '#c8d0e0', 1, 'center');
+  });
+  text('FLECHAS O WASD: ELEGIR Y CAMBIAR · CLIC: IZQUIERDA BAJA, DERECHA SUBE · ESC VOLVER', W / 2, 222, '#5a6a80', 1, 'center');
 }
 
 // ---------- resultado ----------

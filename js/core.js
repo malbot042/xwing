@@ -65,7 +65,9 @@ function setZoom(i) {
 let UIX = 0, UIY = 0;
 function ui(fn) { const sw = W, sh = H; UIX = (sw - UW) >> 1; UIY = (sh - UH) >> 1; ctx.save(); ctx.translate(UIX, UIY); W = UW; H = UH; try { fn(); } finally { W = sw; H = sh; ctx.restore(); UIX = 0; UIY = 0; } }
 function fullRect() { ctx.fillRect(-UIX, -UIY, game.width, game.height); }
-const umx = () => mouse.x - ((W - UW) >> 1), umy = () => mouse.y - ((H - UH) >> 1);
+// ratón en coordenadas de la caja de menús: el margen sale del tamaño real del lienzo (dentro de ui() W y H
+// valen el de la caja, y usarlos daba un margen 0 y el puntero desfasado)
+const umx = () => mouse.x - ((game.width - UW) >> 1), umy = () => mouse.y - ((game.height - UH) >> 1);
 
 // ---------- fuente pixel 3x5 ----------
 const FONT = {};
@@ -98,17 +100,18 @@ const GL = { b: radial('90,170,255', .3), o: radial('255,140,40', .3), g: radial
 function glow(g, x, y, r, a = 1) { ctx.globalAlpha = a; ctx.drawImage(g, x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; }
 
 // ---------- audio (sintetizado, sin ficheros) ----------
-const OPTS = Object.assign({ vol: 8, mus: 6, crt: 8, mini: true, fovI: 1 }, store.get('opts', {}));
+const OPTS = Object.assign({ vol: 8, mus: 6, sfx: 8, crt: 8, mini: true, fovI: 1 }, store.get('opts', {}));
 function saveOpts() { store.set('opts', OPTS); applyVolume(); }
 const AU = { ctx: null, on: store.get('sound', true), engG: null, engF: null, hitT: 0 };
-function applyVolume() { if (AU.master) AU.master.gain.value = AU.on ? 0.55 * OPTS.vol / 8 : 0; }
+// volumen general (silencio con M), efectos y música por separado (0 a 10)
+function applyVolume() { if (AU.master) AU.master.gain.value = AU.on ? 0.55 * OPTS.vol / 8 : 0; if (AU.sfx) AU.sfx.gain.value = 0.9 * OPTS.sfx / 8; }
 function auInit() {
   if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
   const a = AU.ctx = new C();
   AU.master = a.createGain(); applyVolume(); AU.master.connect(a.destination);
   const comp = a.createDynamicsCompressor(); comp.connect(AU.master);
-  AU.sfx = a.createGain(); AU.sfx.gain.value = 0.9; AU.sfx.connect(comp);
+  AU.sfx = a.createGain(); AU.sfx.gain.value = 0.9 * OPTS.sfx / 8; AU.sfx.connect(comp);
   AU.mus = a.createGain(); AU.mus.gain.value = 0.14; AU.mus.connect(comp);
   const len = a.sampleRate; AU.nb = a.createBuffer(1, len, a.sampleRate); const d = AU.nb.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   // zumbido continuo del motor (sube con el empuje)

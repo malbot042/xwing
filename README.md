@@ -8,7 +8,7 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 
 ## Flujo
 
-**Menú → hangar → combate.** En el menú eliges modo (↑↓ + Enter, 1 a 4 o clic). En el hangar eliges bando, nave, rival o misión y dificultad, y despegas con Enter. Al terminar, Enter vuelve al hangar y R repite. Las preferencias y los récords se guardan en el navegador.
+**Menú → hangar → combate.** En el menú eliges modo (↑↓ + Enter, 1 a 4 o clic) u opciones (5). En el hangar eliges bando, nave, rival o misión y dificultad, y despegas con Enter. Al terminar, Enter vuelve al hangar y R repite. Las preferencias y los récords se guardan en el navegador.
 
 | Modo | Descripción |
 |------|-------------|
@@ -16,6 +16,10 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | **[2] DUELO 1 VS 1** | Tu caza contra un as enemigo (eliges cuál) al mejor de tres rondas. El as tiene un 15 % más de casco; en difícil apunta como un as. |
 | **[3] BATALLA 5 VS 5** | Tu escuadrón (las otras naves de tu bando) contra las cuatro naves del bando contrario más una. Si caes, Enter para pilotar a un compañero vivo. |
 | **[4] MISIONES** | Cinco misiones, con textos y objetivos según tu bando. |
+
+## Opciones
+
+En el menú principal (**[5] OPCIONES**) o desde la pausa: **música** y **efectos** con volúmenes separados (0 a 10), sonido sí/no (también con M), efecto CRT (no, suave, fuerte), campo de visión, resolución (cerca, normal, lejos, muy lejos) y mapa del panel. Flechas o WASD para elegir y cambiar; con el ratón, clic en la mitad izquierda de la fila baja y en la derecha sube. Se guardan en el navegador.
 
 ## Controles
 
@@ -36,7 +40,7 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | 1 · 2 · 3 | Órdenes a la escuadra: atacar mi blanco · cubrirme · libre acción |
 | Z / rueda | Campo de visión (54 a 115 grados) |
 | N · C · M | Mapa del panel · efecto CRT · sonido |
-| P / Esc | Pausa (continuar, reiniciar, hangar, menú) |
+| P / Esc | Pausa (continuar, reiniciar, opciones, hangar, menú) |
 
 **Mando:** stick izquierdo acelerar/frenar, LB o B tonel hacia donde empujes el stick, stick derecho apunta, RT láser, LT/RB torpedo, A turbo, X fijar blanco, Y siguiente, Start pausa.
 

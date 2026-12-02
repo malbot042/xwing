@@ -8,7 +8,7 @@ function update(dt) {
   G.shake = Math.max(0, G.shake - dt * 20); G.hitMark = Math.max(0, (G.hitMark || 0) - dt); G.hurt = Math.max(0, G.hurt - dt * 0.8);
   if (pressed.m) toggleMute();
   if (pressed.c) { OPTS.crt = OPTS.crt ? 0 : 8; saveOpts(); }
-  if (AU.mus) AU.mus.gain.value = (G.state === 'play' ? 0.14 : 0.1) * OPTS.mus / 6;
+  if (AU.mus) AU.mus.gain.value = (G.state === 'play' ? 0.14 : 0.1) * OPTS.mus / 6;   // música (0 a 10, opciones)
   switch (G.state) {
     case 'menu': updateMenu(); break;
     case 'hangar': updateHangar(); break;
@@ -19,6 +19,7 @@ function update(dt) {
       if (pressed.n) { OPTS.mini = !OPTS.mini; saveOpts(); }
       updateGame(dt); break;
     case 'pause': updatePause(); break;
+    case 'options': updateOptions(); break;
     case 'result': updateResult(); break;
   }
 }
@@ -32,12 +33,14 @@ function render() {
   if (G.state !== 'play' && G.state !== 'pause' && G.state !== 'result') bloomK = 1;
   if (G.state === 'menu') { drawTitleBG(); ui(drawMenu); drawCursor(); }
   else if (G.state === 'hangar') { drawTitleBG(); ui(drawHangar); drawCursor(); }
+  else if (G.state === 'options' && G.optFrom !== 'pause') { drawTitleBG(); ui(drawOptions); drawCursor(); }
   else {
     const cx = G.cam.x, cy = G.cam.y;
     bloomK = Array.isArray(scene().sky) ? 0.15 : 1;
     const sh = G.shake; ctx.save(); ctx.translate(rand(-sh, sh) * 0.4, rand(-sh, sh) * 0.4); drawCockpit(); ctx.restore(); drawHUD();
     G.cam.x = cx; G.cam.y = cy;
     if (G.state === 'pause') { ui(drawPause); drawCursor(); }
+    if (G.state === 'options') { ui(drawOptions); drawCursor(); }
     if (G.state === 'result') { ui(drawResult); drawCursor(); }
   }
 }
