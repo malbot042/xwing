@@ -16,11 +16,11 @@ const ckBodies = (() => { const r = mulberry(99), a = []; for (let i = 0; i < 4;
 function updateChase(dt) {
   const p = player; if (!p || !p.alive) { CAM.ok = false; return; }
   if (!CAM.ok) { CAM.a = p.a; CAM.p = p.pitch; CAM.ok = true; }
-  const k = 1 - Math.exp(-5 * dt);
+  const k = 1 - Math.exp(-3.5 * dt);
   CAM.a = wrap(CAM.a + wrap(p.a - CAM.a) * k); CAM.p += (p.pitch - CAM.p) * k;
   const cp = Math.cos(CAM.p), fx = Math.cos(CAM.a) * cp, fy = Math.sin(CAM.a) * cp, fz = Math.sin(CAM.p);
   CAM.x = p.x - fx * CK.back; CAM.y = p.y - fy * CK.back; CAM.z = p.z - fz * CK.back + CK.up;
-  CAM.vp = CAM.p + CK.tilt;      // la cámara mira un poco hacia abajo: la nave queda bajo la mira
+  CAM.vp = CAM.p - Math.atan2(CK.up, CK.back + 900);   // mira al punto que tiene el morro delante: la nave queda abajo y el morro en el centro
 }
 function ckView(x, y, z = 0) {
   const dx = x - CAM.x, dy = y - CAM.y, dz = z - CAM.z, c = Math.cos(CAM.a), s = Math.sin(CAM.a);
@@ -47,7 +47,7 @@ function ckFace(pts, fill, stroke) {
 }
 // posición en pantalla de un astro a distancia infinita (rumbo y elevación)
 function ckSky(az, el) {
-  const ra = wrap(az - CAM.a); if (Math.abs(ra) > 1.45) return null;
+  const ra = wrap(az - CAM.a);   // sin descartar por rumbo: en un rizo la cámara mira hacia atrás
   const f0 = Math.cos(ra) * Math.cos(el), l = Math.sin(ra) * Math.cos(el), dz = Math.sin(el), cp = Math.cos(CAM.vp), sp = Math.sin(CAM.vp);
   const f = f0 * cp + dz * sp, u = -f0 * sp + dz * cp; if (f < 0.05) return null;
   return ckRot(l / f * CKf, -u / f * CKf);
@@ -193,7 +193,7 @@ function ckHUD() {
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H - 70); ctx.clip();
   ctx.strokeStyle = 'rgba(120,200,160,0.45)'; ctx.lineWidth = 1;
   for (let k = -6; k <= 6; k++) {
-    const e = k * 0.1745 - CAM.vp; if (Math.abs(e) > 0.6) continue;
+    const e = wrap(k * 0.1745 - CAM.vp); if (Math.abs(e) > 0.6) continue;
     const yy = -Math.tan(e) * CKf, w = k ? 24 : 70, a = ckRot(-w, yy), b = ckRot(-w * 0.35, yy), c = ckRot(w * 0.35, yy), d = ckRot(w, yy);
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
     if (k) text(String(Math.abs(k * 10)), d.x + 4, d.y - 2, 'rgba(120,200,160,0.7)', 1, 'left', null);

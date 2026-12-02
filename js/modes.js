@@ -49,17 +49,28 @@ function startGame() {
 // ---------- control del jugador ----------
 function controlPlayer(dt) {
   const p = player, I = p.in, wm = worldMouse();
-  I.pitch = null; p.gunDir = null;
+  I.pitch = null; I.prate = null; p.gunDir = null;
   if (OPTS.cockpit) {
       // mando suave, como la palanca de un avión planeando: al pulsar, la palanca se inclina poco a
     // poco (más rápido cuanto más tiempo la mantienes); al soltar, vuelve despacio al centro
     const yaw = pad && Math.abs(pad.mx) > 0.2 ? pad.mx : (K('d') ? 1 : 0) - (K('a') ? 1 : 0);
     const pit = pad && Math.abs(pad.my) > 0.2 ? -pad.my : (K('w') ? 1 : 0) - (K('s') ? 1 : 0);
-    const stick = (v, t, held) => { const d = t - v, k = t && Math.sign(t) !== Math.sign(v) && v ? 3 : t ? 1.3 + Math.abs(v) * 1.2 : 0.9; return v + clamp(d, -k * dt, k * dt); };
+    const stick = (v, t) => { const d = t - v, k = t && Math.sign(t) !== Math.sign(v) && v ? 2.4 : t ? 0.8 + Math.abs(v) * 0.8 : 2; return v + clamp(d, -k * dt, k * dt); };
     p.sy = stick(p.sy || 0, yaw); p.sp = stick(p.sp || 0, pit);
-    const ey = p.sy * Math.abs(p.sy) * 0.4 + p.sy * 0.6, ep = p.sp * Math.abs(p.sp) * 0.4 + p.sp * 0.6;   // curva: precisión en el centro
-    I.aim = p.a + ey * p.t.turn * 0.85 / 4.5;
-    I.pitch = ep;
+    const curve = v => v * Math.abs(v) * 0.4 + v * 0.6;   // precisión en el centro
+    // la mira también dirige: si se aparta del morro, la nave gira y cabecea suavemente hacia ella
+    let ay = 0, ap = 0;
+    const cpn = Math.cos(p.pitch), nq = CAM.ok ? ckPt(p.x + Math.cos(p.a) * cpn * 900, p.y + Math.sin(p.a) * cpn * 900, p.z + Math.sin(p.pitch) * 900) : null;
+    if (nq) {
+      const Rr = Math.tan(GUN_CONE) * CKf, dz = v => Math.abs(v) < 0.12 ? 0 : v - Math.sign(v) * 0.12;
+      const c = Math.cos(-CKr), sn = Math.sin(-CKr), mx = mouse.x - nq.x, my = mouse.y - nq.y;
+      ay = clamp(dz((mx * c - my * sn) / Rr), -1, 1) * 0.35; ap = -clamp(dz((mx * sn + my * c) / Rr), -1, 1) * 0.35;
+    }
+    // boca abajo, girar a la derecha de la nave es girar a la izquierda del mundo
+    const inv = Math.cos(p.pitch) < 0 ? -1 : 1;
+    I.aim = p.a + clamp(curve(p.sy) + ay, -1, 1) * inv * p.t.turn * 0.6 / 4.5;
+    // W/S mandan la velocidad de cabeceo: manteniendo W, la nave da un rizo completo
+    I.prate = clamp(curve(p.sp) + ap, -1, 1);
     if (pad && Math.abs(pad.ax) + Math.abs(pad.ay) > 0.2) { mouse.x = W / 2 + pad.ax * W * 0.3; mouse.y = Math.round(H * 0.44) + pad.ay * H * 0.3; }
     cockpitAim(p, dt);
   }

@@ -61,7 +61,16 @@ function shipPhysics(s, dt) {
   // velocidad objetivo: crucero sin tocar nada, máxima con W, mínima con S
   // cabeceo: el piloto lo da directamente (vista trasera) o se busca una altitud (IA y vista cenital).
   // La capa de combate tiene techo y suelo blandos que enderezan la nave
-  if (!drone) {
+  if (!drone && I.prate != null) {
+    // mando por velocidad de cabeceo (jugador en vista trasera): permite rizos y vuelo invertido
+    s.pv = approach(s.pv || 0, I.prate * t.turn * 0.5, t.turn * 1.6 * dt);
+    // al soltar cerca del nivel, la nave se nivela sola despacio, planeando
+    if (!I.prate) { const lv = Math.round(s.pitch / Math.PI) * Math.PI, d = s.pitch - lv; if (Math.abs(d) < 0.6) s.pv = approach(s.pv, -d * 1.1, 1.2 * dt); }
+    s.pitch += s.pv * dt;
+  } else if (!drone) {
+    // tras un rizo, vuelve a una actitud normal equivalente (mismo morro, sin ir boca abajo)
+    if (Math.cos(s.pitch) < 0) { s.a = wrap(s.a + Math.PI); s.pitch = Math.PI - s.pitch; s.pv = -(s.pv || 0); }
+    s.pitch = wrap(s.pitch);
     let wp = I.pitch != null ? I.pitch * 0.7 : clamp(((I.tz != null ? I.tz : s.z) - s.z) / 220, -1, 1) * 0.55;
     wp = clamp(wp, (-ZMAX - s.z) / 140, (ZMAX - s.z) / 140);
     // el cabeceo sigue a la palanca con inercia (entra y sale suave)
@@ -85,7 +94,7 @@ function shipPhysics(s, dt) {
   const want = clamp(wrap(I.aim - s.a) * 4.5, -rate, rate);
   s.av = approach(s.av || 0, want, rate * 7 * dt);
   s.a = wrap(s.a + s.av * dt);
-  s.bank = approach(s.bank || 0, clamp(s.av / t.turn, -1, 1) * 0.6, dt * 4);
+  s.bank = approach(s.bank || 0, clamp(s.av / t.turn, -1, 1) * 0.6 * (Math.cos(s.pitch) < 0 ? -1 : 1), dt * 3);
   // los virajes cerrados cuestan velocidad, como a un avión
   if (!drone) s.v = Math.max(vmin, s.v - Math.abs(s.av) / t.turn * t.spd * 0.22 * dt);
   // tonel: impulso lateral corto con un instante de invulnerabilidad a los láseres
@@ -96,6 +105,8 @@ function shipPhysics(s, dt) {
   if (s.rollT) { lat = s.rollDir * t.spd * 1.1 * Math.sin(s.rollT / 0.45 * Math.PI); s.rollT = Math.max(0, s.rollT - dt); }
   const ca = Math.cos(s.a), sa = Math.sin(s.a);
   const hv = s.v * Math.cos(s.pitch); s.vz = s.v * Math.sin(s.pitch); s.z += s.vz * dt;
+  // techo y fondo de la capa de combate (con margen para acabar un rizo)
+  if (Math.abs(s.z) > ZMAX + 90) s.z = Math.sign(s.z) * (ZMAX + 90);
   const dvx = ca * hv - sa * lat, dvy = sa * hv + ca * lat, grip = Math.min(1, (boosting ? 2.4 : 3.4) * dt);   // agarre bajo: derrapa un poco en las curvas
   s.vx += (dvx - s.vx) * grip; s.vy += (dvy - s.vy) * grip;
   s.x += s.vx * dt; s.y += s.vy * dt;
@@ -159,7 +170,9 @@ function updateLock(s, dt) {
   const t = s.target;
   if (!t || !t.alive) { s.target = null; s.lock = 0; s.locked = false; return; }
   const p = aimPoint(t, s), d = Math.hypot(p.x - s.x, p.y - s.y), off = Math.abs(wrap(Math.atan2(p.y - s.y, p.x - s.x) - s.a));
-  const vOff = Math.abs(Math.atan2(zOf(t) - s.z, Math.max(d, 1)) - s.pitch), ok = d < 1700 && off < 0.45 && vOff < 0.6 && s.torps > 0;
+  // ángulo en 3D entre el morro y el blanco (vale también boca abajo)
+  const dz = zOf(t) - s.z, dd = Math.hypot(d, dz) || 1, cp = Math.cos(s.pitch), dot = (Math.cos(s.a) * cp * (p.x - s.x) + Math.sin(s.a) * cp * (p.y - s.y) + Math.sin(s.pitch) * dz) / dd;
+  void off; const ok = d < 1700 && dot > Math.cos(0.5) && s.torps > 0;
   const was = s.locked;
   s.lock = ok ? Math.min(1, s.lock + dt / 0.9) : Math.max(0, s.lock - dt * 1.5);
   s.locked = s.lock >= 1;

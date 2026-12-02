@@ -55,7 +55,7 @@ function avoid(s, aim) {
 }
 function aiShip(s, dt) {
   const ai = s.ai, I = s.in, sk = skillOf(s), t = s.t;
-  I.fire = false; I.torp = false; I.st = 0; I.boost = false; I.spd = null; I.pitch = null; I.tz = s.z;
+  I.fire = false; I.torp = false; I.st = 0; I.boost = false; I.spd = null; I.pitch = null; I.prate = null; I.tz = s.z;
   ai.t -= dt; ai.rt -= dt; ai.torpT = (ai.torpT == null ? rand(6, 14) : ai.torpT) - dt;
   ai.wob = (ai.wob || 0) + dt * rand(0.5, 1.5);
   // dianas de entrenamiento

@@ -67,7 +67,7 @@ Con **V** pasas de la vista cenital a la trasera y vuelves; se recuerda entre pa
 
   | Entrada | Acción |
   |---------|--------|
-  | W / S | Subir / bajar |
+  | W / S | Morro arriba / abajo. **Manteniendo W la nave da un rizo completo**; puedes volar boca abajo |
   | A / D | Ladear y girar a izquierda / derecha |
   | Doble toque de A / D (o ← / →) | Tonel |
   | ↑ / ↓ (o X) | Acelerar / frenar; sin tocar, velocidad de crucero |
@@ -76,7 +76,9 @@ Con **V** pasas de la vista cenital a la trasera y vuelves; se recuerda entre pa
   | Mira sobre un enemigo | Lo **enfoca** (la mira se pone roja): pasa a ser tu blanco y los cañones apuntan solos a su punto de anticipación |
   | Clic izquierdo / derecho | Láser / torpedo, como en cenital |
 
-- **Mando suave, como un avión planeando:** W/S y A/D inclinan la palanca poco a poco (cuanto más tiempo las mantienes, más giras o cabeceas, hasta el máximo en cerca de un segundo) y al soltar vuelve despacio al centro: la nave sale del giro y se nivela planeando. Así puedes hacer correcciones pequeñas con toques cortos.
+- **Mando suave, como un avión planeando:** W/S y A/D inclinan la palanca poco a poco (el giro llega al máximo en algo más de un segundo, con virajes amplios) y al soltar vuelve al centro: la nave sale del giro y, si está cerca del nivel, se nivela sola planeando. Así puedes hacer correcciones pequeñas con toques cortos.
+- **Rizos:** W y S mandan la velocidad de cabeceo, no un ángulo fijo; manteniendo W el morro sigue subiendo hasta dar la vuelta completa (unos 4 s con el X-wing). En lo alto del rizo pierdes velocidad y la recuperas al bajar. Boca abajo, A/D siguen girando hacia la izquierda y la derecha de la nave.
+- **La mira también dirige:** si apartas el punto de mira de la marca del morro, la nave gira y cabecea suavemente hacia él (con el ratón en la marca, vuela recta). Combinado con WASD, puedes pilotar solo con el ratón en los ajustes finos.
 - La marca en forma de W, por delante de la nave, indica hacia dónde apunta el morro.
 - El horizonte se inclina un poco en los virajes. Una escala de cabeceo marca la línea de nivel y cada 10 grados, y el altímetro muestra altitud, velocidad vertical y el aviso de techo o fondo de combate.
 - R fija el enemigo que se ve más cerca del punto de mira. El blanco lleva corchetes, blocaje y rombo de anticipación como en cenital; si queda fuera de la vista, una flecha en el borde indica hacia qué lado girar.
