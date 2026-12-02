@@ -9,7 +9,7 @@ const clickIn = (x, y, w, h) => pressed.lmb && hit(x, y, w, h);
 const CONTROLS = [
   ['W / S', 'ACELERAR / FRENAR'], ['A / D', 'TONEL (ESQUIVA)'], ['RATON', 'APUNTA EL MORRO'], ['CLIC IZQ.', 'LASER'], ['CLIC DER. / F', 'TORPEDO / MISIL'],
   ['MAYUS / ESP.', 'TURBO'], ['R · Q · E', 'BLANCO: MIRA · SIG. · ATACANTE'], ['1 · 2 · 3', 'ESCUADRA: ATACAR · CUBRIR · LIBRE'],
-  ['V', 'CABINA: WASD VUELA, RATON APUNTA'], ['Z · N · C · M', 'ZOOM · MAPA · CRT · SONIDO'], ['P / ESC', 'PAUSA'],
+  ['V', 'VISTA TRASERA: WASD VUELA'], ['Z · N · C · M', 'ZOOM · MAPA · CRT · SONIDO'], ['P / ESC', 'PAUSA'],
 ];
 
 // fondo animado del título: el espacio con cazas cruzando

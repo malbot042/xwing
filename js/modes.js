@@ -51,9 +51,7 @@ function controlPlayer(dt) {
   const p = player, I = p.in, wm = worldMouse();
   I.pitch = null; p.gunDir = null;
   if (OPTS.cockpit) {
-    // cabina: WASD pilota (W sube, S baja, A/D ladean y giran; doble toque de A/D, tonel)
-    // y el ratón mueve el punto de mira de los cañones
-    // mando suave, como la palanca de un avión planeando: al pulsar, la palanca se inclina poco a
+      // mando suave, como la palanca de un avión planeando: al pulsar, la palanca se inclina poco a
     // poco (más rápido cuanto más tiempo la mantienes); al soltar, vuelve despacio al centro
     const yaw = pad && Math.abs(pad.mx) > 0.2 ? pad.mx : (K('d') ? 1 : 0) - (K('a') ? 1 : 0);
     const pit = pad && Math.abs(pad.my) > 0.2 ? -pad.my : (K('w') ? 1 : 0) - (K('s') ? 1 : 0);
@@ -107,44 +105,47 @@ function controlPlayer(dt) {
   }
   setEngine(p.th, p.boost);
 }
-// cabina: dirección de los cañones hacia el punto de mira (dentro de un cono delante del morro).
-// Si el punto de mira está sobre un enemigo lo enfoca: pasa a ser el blanco y los disparos
-// van a su punto de anticipación
+// vista trasera: los cañones apuntan al punto del espacio bajo la mira (dentro de un cono delante
+// del morro). Si la mira está sobre un enemigo lo enfoca: pasa a ser el blanco y los disparos van a
+// su punto de anticipación
 const GUN_CONE = 0.45;
 function cockpitAim(p, dt) {
-  // pantalla → vista (deshaciendo el alabeo)
-  const dx = mouse.x - W / 2, dy = mouse.y - CKh, c = Math.cos(-CKr), s = Math.sin(-CKr);
-  let l = (dx * c - dy * s) / CKf, u = -(dx * s + dy * c) / CKf, f = 1;
-  // enfoque: el enemigo más cercano a la mira en pantalla
+  if (!CAM.ok) { p.gunDir = null; return; }
   let foc = null, fd = 22;
   for (const e of ents) {
     if (!e.alive || !isFoe(p, e)) continue;
-    const ap = aimPoint(e, p), q = ckPt(ap.x, ap.y, zOf(e)); if (!q || q.f > 1600) continue;
+    const ap = aimPoint(e, p), q = ckPt(ap.x, ap.y, zOf(e)); if (!q || q.f > 1700) continue;
     let d = Math.hypot(q.x - mouse.x, q.y - mouse.y) - (e.kind === 'ship' ? e.t.r * CK.big * q.s : 10);
     if (e.kind === 'ship') { const lp = leadPoint(p, e, p.t.gun.spd), lq = ckPt(lp.x, lp.y, zOf(e) + (e.vz || 0) * lp.d / p.t.gun.spd); if (lq) d = Math.min(d, Math.hypot(lq.x - mouse.x, lq.y - mouse.y) - 4); }
     if (d < fd) { fd = d; foc = e; }
   }
   p.focus = foc;
+  let tx, ty, tz;
   if (foc) {
     p.focusT = (p.focusT || 0) + dt;
     if (p.focusT > 0.2 && p.target !== foc) setTarget(foc);
-    // apunta al punto de anticipación del blanco enfocado
     const gs = p.t.gun.spd, lp = foc.kind === 'ship' ? leadPoint(p, foc, gs) : Object.assign({ d: dist(p, foc) }, aimPoint(foc, p)), tt = lp.d / gs;
-    const v = ckView(lp.x, lp.y, zOf(foc) + ((foc.vz || 0) - p.vz * 0.6) * tt);
-    if (v.f > 1) { f = v.f; l = v.l; u = v.u + CK.eh; }
-  } else p.focusT = 0;
-  // limita al cono de los cañones
-  let n = Math.hypot(f, l, u); f /= n; l /= n; u /= n;
-  const off = Math.acos(clamp(f, -1, 1));
-  p.gunOut = off > GUN_CONE;
+    tx = lp.x; ty = lp.y; tz = zOf(foc) + ((foc.vz || 0) - p.vz * 0.6) * tt;
+  } else {
+    p.focusT = 0;
+    // rayo de la cámara a través de la mira (deshaciendo el alabeo), hasta 500 m
+    const dx = mouse.x - W / 2, dy = mouse.y - CKh, c = Math.cos(-CKr), s = Math.sin(-CKr);
+    const l = (dx * c - dy * s) / CKf, u = -(dx * s + dy * c) / CKf, n = Math.hypot(1, l, u);
+    const cp = Math.cos(CAM.vp), sp = Math.sin(CAM.vp), f0 = (cp - u * sp) / n, dz = (sp + u * cp) / n, ll = l / n, ca = Math.cos(CAM.a), sa = Math.sin(CAM.a);
+    const D = 500; tx = CAM.x + (f0 * ca - ll * sa) * D; ty = CAM.y + (f0 * sa + ll * ca) * D; tz = CAM.z + dz * D;
+  }
+  // dirección desde la nave, en el marco de la nave, limitada al cono de los cañones
+  const dx = tx - p.x, dy = ty - p.y, dz = tz - p.z, ca = Math.cos(p.a), sa = Math.sin(p.a), cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
+  const f0 = dx * ca + dy * sa; let l = -dx * sa + dy * ca, f = f0 * cp + dz * sp, u = -f0 * sp + dz * cp;
+  let n = Math.hypot(f, l, u) || 1; f /= n; l /= n; u /= n;
+  p.gunOut = Math.acos(clamp(f, -1, 1)) > GUN_CONE;
   if (p.gunOut) { const k = Math.sin(GUN_CONE) / (Math.hypot(l, u) || 1); f = Math.cos(GUN_CONE); l *= k; u *= k; }
-  // vista → mundo
-  const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch), f0 = f * cp - u * sp, dz = f * sp + u * cp, ca = Math.cos(p.a), sa = Math.sin(p.a);
-  p.gunDir = { x: f0 * ca - l * sa, y: f0 * sa + l * ca, z: dz };
+  const g0 = f * cp - u * sp, gz = f * sp + u * cp;
+  p.gunDir = { x: g0 * ca - l * sa, y: g0 * sa + l * ca, z: gz };
 }
 function enemyNearCursor(maxD) {
   if (OPTS.cockpit) {
-    // cabina: el enemigo que se ve más cerca del punto de mira
+    // vista trasera: el enemigo que se ve más cerca del punto de mira
     let best = null, bs = 1e9;
     for (const e of ents) { if (!e.alive || !isFoe(player, e)) continue; const ap = aimPoint(e, player), q = ckPt(ap.x, ap.y, zOf(e)); if (!q) continue; const sc = Math.hypot(q.x - mouse.x, q.y - mouse.y) + q.f / 60; if (sc < bs) { bs = sc; best = e; } }
     return best;
@@ -166,6 +167,7 @@ function updateGame(dt) {
   if (player && player.alive) controlPlayer(dt); else engineOff();
   for (const e of ents) if (e.alive && e.kind === 'ship') { if (e.ai && e !== player) { aiShip(e, dt); if (e.t.turret) turretGunner(e, dt); } shipPhysics(e, dt); }
   for (const e of ents) if (e.alive && e.kind === 'cap') updateCap(e, dt);
+  if (OPTS.cockpit) updateChase(dt); else CAM.ok = false;
   collide(dt); updateShots(dt); updateTorps(dt); updateRocks(dt); updateParts(dt);
   ents = ents.filter(e => e.alive || e === player);
   for (const p of pickups) { p.a += dt; if (!p.got && player && player.alive && Math.hypot(p.x - player.x, p.y - player.y) < 22 && (!OPTS.cockpit || Math.abs(p.z - player.z) < 30)) { p.got = true; SFX.pickup(); if (G.impl.onPickup) G.impl.onPickup(p); } }

@@ -1,19 +1,30 @@
 'use strict';
 // =====================================================================
-//  Vista de cabina (V): el mundo proyectado en 3D desde el asiento del
-//  piloto. Ratón izquierda/derecha gira, arriba/abajo sube y baja; el
-//  horizonte se inclina con los virajes.
+//  Vista trasera (V): el combate en 3D visto desde detrás de la nave.
+//  La cámara la sigue con un poco de retraso; WASD pilota y el ratón
+//  apunta los cañones.
 // =====================================================================
 
-const CK = { fov: 1.3, fovs: [0.95, 1.3, 1.65, 2.0], big: 1.6, eh: 3, near: 4, far: 3200 };
+const CK = { fov: 1.3, fovs: [0.95, 1.3, 1.65, 2.0], big: 1.6, eh: 0, near: 4, far: 3400, back: 115, up: 27, tilt: -0.11 };
+// cámara de persecución: posición, rumbo y cabeceo (siguen a la nave con retraso)
+const CAM = { x: 0, y: 0, z: 0, a: 0, p: 0, ok: false };
 let CKf = 1, CKh = 0, CKr = 0, CKrc = 1, CKrs = 0;   // focal, horizonte de pantalla, alabeo
 const ckStars = (() => { const r = mulberry(7), a = []; for (let i = 0; i < 600; i++) a.push({ a: r() * 6.283, e: Math.asin(r() * 2 - 1) * 0.9, b: r() }); return a; })();
 const ckBodies = (() => { const r = mulberry(99), a = []; for (let i = 0; i < 4; i++) a.push({ a: r() * 6.283, e: -0.25 + r() * 0.6, r: 10 + r() * 34, seed: (r() * 1e6) | 0 }); return a; })();
 
 // mundo → vista: f hacia delante, l a la derecha, u hacia arriba (con el cabeceo de la nave)
+function updateChase(dt) {
+  const p = player; if (!p || !p.alive) { CAM.ok = false; return; }
+  if (!CAM.ok) { CAM.a = p.a; CAM.p = p.pitch; CAM.ok = true; }
+  const k = 1 - Math.exp(-5 * dt);
+  CAM.a = wrap(CAM.a + wrap(p.a - CAM.a) * k); CAM.p += (p.pitch - CAM.p) * k;
+  const cp = Math.cos(CAM.p), fx = Math.cos(CAM.a) * cp, fy = Math.sin(CAM.a) * cp, fz = Math.sin(CAM.p);
+  CAM.x = p.x - fx * CK.back; CAM.y = p.y - fy * CK.back; CAM.z = p.z - fz * CK.back + CK.up;
+  CAM.vp = CAM.p + CK.tilt;      // la cámara mira un poco hacia abajo: la nave queda bajo la mira
+}
 function ckView(x, y, z = 0) {
-  const p = player, dx = x - p.x, dy = y - p.y, dz = z - (p.z + CK.eh), c = Math.cos(p.a), s = Math.sin(p.a);
-  const f0 = dx * c + dy * s, l = -dx * s + dy * c, cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
+  const dx = x - CAM.x, dy = y - CAM.y, dz = z - CAM.z, c = Math.cos(CAM.a), s = Math.sin(CAM.a);
+  const f0 = dx * c + dy * s, l = -dx * s + dy * c, cp = Math.cos(CAM.vp), sp = Math.sin(CAM.vp);
   return { f: f0 * cp + dz * sp, l, u: -f0 * sp + dz * cp };
 }
 // vista → pantalla, con el alabeo aplicado
@@ -36,8 +47,8 @@ function ckFace(pts, fill, stroke) {
 }
 // posición en pantalla de un astro a distancia infinita (rumbo y elevación)
 function ckSky(az, el) {
-  const p = player, ra = wrap(az - p.a); if (Math.abs(ra) > 1.45) return null;
-  const f0 = Math.cos(ra) * Math.cos(el), l = Math.sin(ra) * Math.cos(el), dz = Math.sin(el), cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
+  const ra = wrap(az - CAM.a); if (Math.abs(ra) > 1.45) return null;
+  const f0 = Math.cos(ra) * Math.cos(el), l = Math.sin(ra) * Math.cos(el), dz = Math.sin(el), cp = Math.cos(CAM.vp), sp = Math.sin(CAM.vp);
   const f = f0 * cp + dz * sp, u = -f0 * sp + dz * cp; if (f < 0.05) return null;
   return ckRot(l / f * CKf, -u / f * CKf);
 }
@@ -53,7 +64,7 @@ function ckBackground() {
   for (const s of ckStars) { const q = ckSky(s.a, s.e); if (!q || q.x < 0 || q.y < 0 || q.x > W || q.y > H) continue; ctx.globalAlpha = 0.35 + s.b * 0.65; ctx.fillStyle = s.b > 0.9 ? '#ffffff' : '#9aa0c0'; ctx.fillRect(q.x | 0, q.y | 0, 1, 1); }
   ctx.globalAlpha = 1;
   // polvo espacial cercano: da sensación de velocidad y de subir y bajar
-  const C = 120, p = player;
+  const C = 120, p = CAM;
   for (let cy = Math.floor((p.y - 600) / C); cy <= Math.floor((p.y + 600) / C); cy++) for (let cx = Math.floor((p.x - 600) / C); cx <= Math.floor((p.x + 600) / C); cx++) {
     for (let k = 0; k < 2; k++) {
       const z = Math.floor(p.z / 150 + k - 0.5) * 150 + hash(cx * 7 + k, cy * 3) * 150;
@@ -69,8 +80,8 @@ function ckBackground() {
 function ckDrawShip(e, q) {
   const s = clamp(q.s * CK.big, 0.05, 7);   // los cazas se dibujan algo más grandes para que se lean bien
   // se ven más planos cuanto más a su altura estás; desde abajo, al revés
-  const p = player, el = Math.atan2(p.z + CK.eh - e.z, Math.hypot(e.x - p.x, e.y - p.y)), sq = clamp(Math.abs(Math.sin(el)) * 1.2 + 0.3, 0.3, 1) * (el < 0 ? -1 : 1);
-  ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(CKr); ctx.scale(s, s * sq); ctx.rotate(e.a - p.a - Math.PI / 2);
+  const p = CAM, el = Math.atan2(CAM.z - e.z, Math.hypot(e.x - CAM.x, e.y - CAM.y)), sq = clamp(Math.abs(Math.sin(el)) * 1.2 + 0.3, 0.3, 1) * (el < 0 ? -1 : 1);
+  ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(CKr); ctx.scale(s, s * sq); ctx.rotate(e.a - CAM.a - Math.PI / 2);
   SHIP_DRAW[e.id](e.th);
   if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = e.flash * 0.7; C(0, 0, e.t.r, '#ff8040'); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   ctx.restore();
@@ -79,7 +90,7 @@ function ckDrawShip(e, q) {
 }
 const CAP_COL = { sd: ['#9ca2ac', '#6a707a', '#4a4e58'], frig: ['#d4d0c8', '#9a968e', '#6a665e'], corv: ['#e0dcd4', '#a8a49c', '#7a766e'], trans: ['#c8b898', '#9a8a6a', '#6a5a48'], station: ['#b8b0a0', '#8a8478', '#5a5448'] };
 function ckDrawCap(c) {
-  const h = capH(c), col = c.fac === 'imp' && c.id !== 'sd' ? CAP_COL.sd : CAP_COL[c.id], eye = player.z + CK.eh;
+  const h = capH(c), col = c.fac === 'imp' && c.id !== 'sd' ? CAP_COL.sd : CAP_COL[c.id], eye = CAM.z;
   const W2 = c.c.poly.map(([lx, ly]) => L2W(c, lx, ly));
   const top = W2.map(w => ckView(w.x, w.y, 0)), bot = W2.map(w => ckView(w.x, w.y, -h));
   // caras: costados, cubierta y quilla, de la más lejana a la más cercana
@@ -108,33 +119,60 @@ function ckDrawRock(r, q) {
   ctx.restore();
 }
 
-// ---------- cabina (marco por bando) ----------
-function ckFrame() {
-  const imp = player.fac === 'imp';
-  ctx.fillStyle = imp ? '#14161c' : '#1c1a18';
-  if (imp) {
-    const cx = W / 2, cy = CKh - 4, r = Math.min(W * 0.62, H * 0.95);
-    ctx.beginPath(); ctx.rect(0, 0, W, H);
-    for (let i = 0; i <= 8; i++) { const a = i / 8 * 6.283 + Math.PI / 8, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.62; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-    ctx.fill('evenodd');
-    ctx.strokeStyle = '#2a2e38'; ctx.lineWidth = 3;
-    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + Math.PI / 8; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 26, cy + Math.sin(a) * 16); ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.62); ctx.stroke(); }
-    ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy, 26, 16, 0, 0, 6.283); ctx.stroke();
-  } else {
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W * 0.07, 0); ctx.lineTo(W * 0.2, H * 0.8); ctx.lineTo(W * 0.15, H * 0.8); ctx.lineTo(0, H * 0.3); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W * 0.93, 0); ctx.lineTo(W * 0.8, H * 0.8); ctx.lineTo(W * 0.85, H * 0.8); ctx.lineTo(W, H * 0.3); ctx.closePath(); ctx.fill();
-    ctx.fillRect(0, 0, W, 6);
-    ctx.fillStyle = '#3a342c'; ctx.fillRect(W * 0.07, 6, W * 0.86, 1);
-    if (player.t.id !== 'bwing') { P([[W / 2, H * 0.62], [W / 2 - 16, H * 0.82], [W / 2 + 16, H * 0.82]], '#b8b4ac', '#6a665e'); R(W / 2 - 1, H * 0.66, 2, H * 0.16, '#c83a2a'); }
-  }
-  ctx.fillStyle = imp ? '#1a1c24' : '#24201c';
-  ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, H - 70); ctx.lineTo(W * 0.3, H - 82); ctx.lineTo(W * 0.7, H - 82); ctx.lineTo(W, H - 70); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = imp ? '#2a2e38' : '#3a342c'; ctx.fillRect(W * 0.3, H - 82, W * 0.4, 2);
-  for (let i = 0; i < 6; i++) R(W * 0.36 + i * 8, H - 76, 3, 2, (G.t * 3 + i * 1.7) % 4 < 1 ? '#ff4a3a' : (i % 2 ? '#7dff3a' : '#3a4a3a'));
+// ---------- tu nave vista desde atrás (x a la derecha, y hacia abajo) ----------
+const REAR_DRAW = {
+  xwing(th) {
+    const hull = '#d8d4cc', dk = '#7a766e';
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { P([[sx * 1.6, sy * 0.8], [sx * 11.5, sy * 6.2], [sx * 11.5, sy * 7.6], [sx * 1.6, sy * 2.2]], hull, dk); R(sx * 11.5 - 0.8, sy * 6.9 - 0.8, 1.6, 1.6, '#c8382a'); }
+    P([[-2.4, -2.2], [2.4, -2.2], [2.6, 2.2], [-2.6, 2.2]], '#b8b4ac', dk);
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { C(sx * 3.6, sy * 2.1, 1.3, '#5a5650'); glow(GL.r, sx * 3.6, sy * 2.1, 2 + th * 3, 0.9); }
+  },
+  awing(th) {
+    P([[-7.5, 1.6], [7.5, 1.6], [4.5, -2.2], [-4.5, -2.2]], '#dcd8d0', '#7a766e'); R(-7.5, 0.4, 15, 1.2, '#c83a2a');
+    C(0, -2.4, 1.4, '#3a4050');
+    for (const sx of [-1, 1]) { R(sx * 7.5 - 0.8, -1, 1.6, 2.6, '#9a968e'); C(sx * 2.8, 0, 1.6, '#5a5650'); glow(GL.r, sx * 2.8, 0, 2.5 + th * 3.5, 0.9); }
+  },
+  ywing(th) {
+    R(-7.5, -0.7, 15, 1.4, '#a8a498'); C(0, -1.6, 2.2, '#d4d0c4'); R(-1, -3.6, 2, 1, '#20283a');
+    for (const sx of [-1, 1]) { C(sx * 7.5, 0, 2.6, '#b8b4a8'); C(sx * 7.5, 0, 1.6, '#5a5a62'); glow(GL.r, sx * 7.5, 0, 2.5 + th * 3.5, 0.9); }
+  },
+  bwing(th) {
+    R(-1.3, -14, 2.6, 28, '#c8c4bc'); R(-6.5, -0.8, 13, 1.6, '#a8a49c'); C(0, -14, 2.8, '#d8d4cc'); R(-1, -15.5, 2, 1.2, '#20283a');
+    R(-0.5, 12, 1, 3, '#8a8680'); C(0, 0, 1.8, '#5a5650'); glow(GL.r, 0, 0, 3 + th * 4, 0.9);
+  },
+  tie(th) {
+    for (const sx of [-1, 1]) { P([[sx * 8.6, -7], [sx * 9.6, -3.5], [sx * 9.6, 3.5], [sx * 8.6, 7], [sx * 7.8, 3.5], [sx * 7.8, -3.5]], '#2a2e38', '#6a7080'); }
+    R(-8, -0.6, 16, 1.2, '#5a6070'); C(0, 0, 3.4, '#6a7080'); glow(GL.b, 0, 0, 1.5 + th * 2.5, 0.9);
+  },
+  tiei(th) {
+    for (const sx of [-1, 1]) { P([[sx * 7.6, -7.5], [sx * 9.4, -2], [sx * 9.4, 2], [sx * 7.6, 7.5], [sx * 8.4, 2], [sx * 8.4, -2]], '#2a2e38', '#6a7080'); }
+    R(-8, -0.6, 16, 1.2, '#5a6070'); C(0, 0, 3.2, '#6a7080'); glow(GL.b, 0, 0, 1.5 + th * 2.5, 0.9);
+  },
+  tieb(th) {
+    for (const sx of [-1, 1]) { P([[sx * 9, -6.5], [sx * 10, -2], [sx * 10, 2], [sx * 9, 6.5], [sx * 8.2, 2], [sx * 8.2, -2]], '#2a2e38', '#6a7080'); }
+    R(-8.5, -0.6, 17, 1.2, '#5a6070'); C(-2.6, -0.4, 3, '#6a7080'); C(2.6, 0.4, 2.8, '#5a6070');
+    glow(GL.b, -2.6, -0.4, 1.4 + th * 2, 0.9); glow(GL.b, 2.6, 0.4, 1.4 + th * 2, 0.9);
+  },
+  tiea(th) {
+    for (const sx of [-1, 1]) { P([[sx * 6, -6.5], [sx * 9, -2.5], [sx * 9, 2.5], [sx * 6, 6.5], [sx * 7.4, 2], [sx * 7.4, -2]], '#2a2e38', '#7a8090'); }
+    R(-6.5, -0.6, 13, 1.2, '#5a6070'); R(-3.2, -3, 6.4, 6, '#5a6070'); C(0, -0.5, 3, '#7a8090');
+    glow(GL.b, -1.6, 0.5, 1.4 + th * 2.5, 0.9); glow(GL.b, 1.6, 0.5, 1.4 + th * 2.5, 0.9);
+  },
+};
+function ckDrawPlayer(q) {
+  const p = player, s = clamp(q.s, 0.5, 12);
+  // la nave se inclina en los virajes, gira en el tonel y se ve un poco de lado si la cámara va retrasada
+  const roll = (p.bank || 0) * 0.9 + (p.rollT ? (1 - p.rollT / 0.45) * 6.283 * p.rollDir : 0) + CKr;
+  const side = clamp(Math.cos(wrap(p.a - CAM.a)), 0.55, 1);
+  ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(roll); ctx.scale(s * side, s);
+  REAR_DRAW[p.id](p.th);
+  if (p.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = p.flash * 0.6; C(0, 0, p.t.r, '#ff8040'); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  ctx.restore();
+  if (p.shFlash > 0) { ctx.globalAlpha = p.shFlash * 0.4; ctx.strokeStyle = '#7fd0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(q.x, q.y, (p.t.r + 5) * s, (p.t.r + 1) * s, roll, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1; }
 }
 
-// ---------- HUD de cabina ----------
-function ckOnScreen(q) { return q && q.x > 8 && q.x < W - 8 && q.y > 8 && q.y < H - 86; }
+// ---------- HUD de la vista trasera ----------
+function ckOnScreen(q) { return q && q.x > 8 && q.x < W - 8 && q.y > 8 && q.y < H - 70; }
 function ckMarker(q, col, label, wx, wy) {
   const d = Math.round(Math.hypot(wx - player.x, wy - player.y) / 10);
   ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(q.x, q.y - 4); ctx.lineTo(q.x + 4, q.y); ctx.lineTo(q.x, q.y + 4); ctx.lineTo(q.x - 4, q.y); ctx.closePath(); ctx.stroke();
@@ -144,32 +182,31 @@ function ckMarker(q, col, label, wx, wy) {
 function ckEdge(wx, wy, wz, col, label) {
   const v = ckView(wx, wy, wz); let dx = v.l, dy = -v.u;
   if (v.f < 0 && Math.hypot(dx, dy) < 1) dy = 1;
-  const a = Math.atan2(dy, dx) + CKr, rx = W * 0.44, ry = (H - 90) * 0.42, cx = W / 2, cy = (H - 86) / 2 + 4;
+  const a = Math.atan2(dy, dx) + CKr, rx = W * 0.44, ry = (H - 74) * 0.42, cx = W / 2, cy = (H - 70) / 2 + 4;
   const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
   ctx.save(); ctx.translate(x, y); ctx.rotate(a); P([[6, 0], [-3, -5], [-3, 5]], col); ctx.restore();
-  text((label ? label + ' ' : '') + Math.round(Math.hypot(wx - player.x, wy - player.y) / 10) + 'M', clamp(x - Math.cos(a) * 20, 24, W - 24), clamp(y - Math.sin(a) * 12 - 2, 10, H - 96), col, 1, 'center');
+  text((label ? label + ' ' : '') + Math.round(Math.hypot(wx - player.x, wy - player.y) / 10) + 'M', clamp(x - Math.cos(a) * 20, 24, W - 24), clamp(y - Math.sin(a) * 12 - 2, 10, H - 80), col, 1, 'center');
 }
 function ckHUD() {
   const p = player, cx = W / 2, cy = CKh;
   // escala de cabeceo: línea de nivel y marcas cada 10 grados, inclinadas con el alabeo
-  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H - 86); ctx.clip();
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H - 70); ctx.clip();
   ctx.strokeStyle = 'rgba(120,200,160,0.45)'; ctx.lineWidth = 1;
   for (let k = -6; k <= 6; k++) {
-    const e = k * 0.1745 - p.pitch; if (Math.abs(e) > 0.6) continue;
+    const e = k * 0.1745 - CAM.vp; if (Math.abs(e) > 0.6) continue;
     const yy = -Math.tan(e) * CKf, w = k ? 24 : 70, a = ckRot(-w, yy), b = ckRot(-w * 0.35, yy), c = ckRot(w * 0.35, yy), d = ckRot(w, yy);
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
     if (k) text(String(Math.abs(k * 10)), d.x + 4, d.y - 2, 'rgba(120,200,160,0.7)', 1, 'left', null);
   }
   ctx.restore();
-  // morro (marca fija) y cono que alcanzan los cañones
-  ctx.strokeStyle = 'rgba(160,220,255,0.6)';
-  ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.lineTo(cx - 4, cy + 4); ctx.lineTo(cx, cy); ctx.lineTo(cx + 4, cy + 4); ctx.lineTo(cx + 10, cy); ctx.stroke();
-  ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(160,220,255,0.18)'; ctx.beginPath(); ctx.arc(cx, cy, Math.tan(GUN_CONE) * CKf, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+  // morro: hacia dónde apunta la nave
+  const cpn = Math.cos(p.pitch), nq = ckPt(p.x + Math.cos(p.a) * cpn * 900, p.y + Math.sin(p.a) * cpn * 900, p.z + Math.sin(p.pitch) * 900);
+  if (nq) { const nx = nq.x, ny = nq.y; ctx.strokeStyle = 'rgba(160,220,255,0.6)'; ctx.beginPath(); ctx.moveTo(nx - 10, ny); ctx.lineTo(nx - 4, ny + 4); ctx.lineTo(nx, ny); ctx.lineTo(nx + 4, ny + 4); ctx.lineTo(nx + 10, ny); ctx.stroke(); }
   // altímetro y variómetro
   const zt = Math.round(p.z / 10), vz = Math.round(p.vz / 10);
-  const ay = H - 118;
-  box(W * 0.3 - 54, ay, 46, 30, 'rgba(2,8,20,0.7)');
-  const ax = W * 0.3 - 50;
+  const ay = H - 100;
+  box(6, ay, 46, 30, 'rgba(2,8,20,0.7)');
+  const ax = 10;
   text('ALT', ax, ay + 4, '#7fd0ff'); text((zt > 0 ? '+' : '') + zt, ax + 38, ay + 4, '#e8ecff', 1, 'right');
   text('V', ax, ay + 13, '#7fd0ff'); text((vz > 0 ? '+' : '') + vz, ax + 38, ay + 13, vz > 2 ? '#7dff3a' : vz < -2 ? '#ffd23a' : '#e8ecff', 1, 'right');
   bar(ax, ay + 23, 38, (p.z + ZMAX) / (ZMAX * 2), Math.abs(p.z) > ZMAX - 40 ? '#ff4a3a' : '#5ab0ff');
@@ -191,6 +228,7 @@ function ckHUD() {
   }
   // punto de mira de los cañones (ratón): rojo al enfocar un blanco, gris fuera del cono
   const mx = Math.round(mouse.x), my = Math.round(mouse.y), hm = G.hitMark > 0;
+  void cx; void cy;
   const mc = hm ? '#ff6a4a' : p.focus ? '#ff4a3a' : p.gunOut ? 'rgba(160,170,190,0.6)' : '#7fe6ff';
   ctx.strokeStyle = mc; ctx.fillStyle = mc; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.arc(mx + 0.5, my + 0.5, p.focus ? 9 : 7, 0, 6.283); ctx.stroke();
@@ -204,13 +242,15 @@ function ckHUD() {
 function drawCockpit() {
   const p = player;
   CK.fov = CK.fovs[OPTS.fovI | 0] || 1.3; CKf = W / 2 / Math.tan(CK.fov / 2); CKh = Math.round(H * 0.44);
-  CKr = -(p.bank || 0) * 0.6 + (p.rollT ? (1 - p.rollT / 0.45) * 6.283 * -p.rollDir : 0); CKrc = Math.cos(CKr); CKrs = Math.sin(CKr);
+  if (!CAM.ok) updateChase(0);
+  CKr = -(p.bank || 0) * 0.25; CKrc = Math.cos(CKr); CKrs = Math.sin(CKr);
   ckBackground();
   // todo lo visible, ordenado de lejos a cerca
   const L = [];
   for (const e of ents) {
-    if (!e.alive || e === p) continue;
-    if (e.kind === 'cap') { const v = ckView(e.x, e.y, -capH(e) / 2); if (v.f < -e.R || v.f > 6000 + e.R) continue; L.push({ k: 'cap', e, f: Math.max(Math.hypot(e.x - p.x, e.y - p.y) - e.R * 0.5, 1) }); continue; }
+    if (!e.alive) continue;
+    if (e === p) { const v = ckView(p.x, p.y, p.z); if (v.f > CK.near) L.push({ k: 'me', e, f: v.f }); continue; }
+    if (e.kind === 'cap') { const v = ckView(e.x, e.y, -capH(e) / 2); if (v.f < -e.R || v.f > 6000 + e.R) continue; L.push({ k: 'cap', e, f: Math.max(Math.hypot(e.x - CAM.x, e.y - CAM.y) - e.R * 0.5, 1) }); continue; }
     const v = ckView(e.x, e.y, e.z); if (v.f < CK.near || v.f > CK.far) continue; L.push({ k: 'ship', e, f: v.f });
   }
   for (const r of rocks) { const v = ckView(r.x, r.y, r.z); if (v.f > CK.near && v.f < CK.far && Math.abs(v.l) < v.f * 1.3 + r.r) L.push({ k: 'rock', e: r, f: v.f }); }
@@ -222,7 +262,8 @@ function drawCockpit() {
     const e = o.e;
     if (o.k === 'cap') { ckDrawCap(e); continue; }
     const q = ckPt(e.x, e.y, e.z || 0); if (!q || q.x < -200 || q.x > W + 200 || q.y < -200 || q.y > H + 200) continue;
-    if (o.k === 'ship') ckDrawShip(e, q);
+    if (o.k === 'me') ckDrawPlayer(q);
+    else if (o.k === 'ship') ckDrawShip(e, q);
     else if (o.k === 'rock') ckDrawRock(e, q);
     else if (o.k === 'gate') { const r = e.r * q.s, cur = G.impl.gi === e.i; ctx.strokeStyle = cur ? '#ffd23a' : 'rgba(255,210,58,0.35)'; ctx.lineWidth = cur ? 2 : 1; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 6.283); ctx.stroke(); if (cur) text(String(e.i + 1), q.x, q.y - r - 8, '#ffd23a', 1, 'center'); }
     else if (o.k === 'pick') { glow(GL.y, q.x, q.y, clamp(16 * q.s, 3, 80), 0.7); R(q.x - 5 * q.s, q.y - 4 * q.s, 10 * q.s, 6 * q.s, '#c8a848'); }
@@ -247,6 +288,5 @@ function drawCockpit() {
     else if (f.type === 'ring') { ctx.strokeStyle = f.col + (k * 0.8) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, f.r * (1 - k * k) * q.s, 0, 6.283); ctx.stroke(); }
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  ckFrame();
   ckHUD();
 }

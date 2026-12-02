@@ -59,7 +59,7 @@ function shipPhysics(s, dt) {
   s.boost = boosting;
   if (s.v == null) s.v = Math.hypot(s.vx, s.vy);
   // velocidad objetivo: crucero sin tocar nada, máxima con W, mínima con S
-  // cabeceo: el piloto lo da directamente (cabina) o se busca una altitud (IA y vista cenital).
+  // cabeceo: el piloto lo da directamente (vista trasera) o se busca una altitud (IA y vista cenital).
   // La capa de combate tiene techo y suelo blandos que enderezan la nave
   if (!drone) {
     let wp = I.pitch != null ? I.pitch * 0.7 : clamp(((I.tz != null ? I.tz : s.z) - s.z) / 220, -1, 1) * 0.55;
@@ -118,7 +118,7 @@ function fireLasers(s) {
   if (s.cd > 0 || s.energy < g.cost) return false;
   s.cd = g.cd; s.energy -= g.cost;
   const F = FAC[s.fac] || { laser: '#ff60ff', core: '#ffe0ff', gl: 'p' };
-  // en cabina los cañones del jugador siguen al punto de mira (gunDir)
+  // en vista trasera los cañones del jugador siguen al punto de mira (gunDir)
   const gd = s === player && OPTS.cockpit && s.gunDir, cp = Math.cos(s.pitch);
   const ca = gd ? gd.x : Math.cos(s.a) * cp, sa = gd ? gd.y : Math.sin(s.a) * cp;
   const vz = gd ? gd.z * g.spd : vertAim(s, g.spd, Math.sin(s.pitch) * g.spd, 0.5);
@@ -135,7 +135,7 @@ function fireLasers(s) {
   return true;
 }
 // ayuda de puntería vertical: si el blanco está delante, corrige la altura del disparo
-// hasta un margen (amplio en la vista cenital, pequeño en cabina)
+// hasta un margen (amplio en la vista cenital, pequeño en vista trasera)
 function vertAim(s, spd, base, assist) {
   const t = s.target || (s.ai && s.ai.tgt);
   if (!t || !t.alive) return base;
