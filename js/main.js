@@ -14,17 +14,14 @@ function update(dt) {
     case 'hangar': updateHangar(); break;
     case 'play':
       if (pressed.escape || pressed.p) { G.state = 'pause'; G.pauseSel = 0; engineOff(); break; }
-      // en vista trasera, Z y la rueda cambian el campo de visión; en cenital, el zoom
-      if (cockpitOn()) { if (pressed.z || mouse.wheel) { OPTS.fovI = clamp(pressed.z ? (OPTS.fovI + 1) % CK.fovs.length : OPTS.fovI + mouse.wheel, 0, CK.fovs.length - 1); saveOpts(); toast('CAMPO DE VISION ' + Math.round(CK.fovs[OPTS.fovI] * 57.3) + ' GRADOS'); } }
-      else { if (pressed.z) setZoom((ZI + 1) % ZOOMS.length); if (mouse.wheel) setZoom(ZI + mouse.wheel); }
+      // Z y la rueda cambian el campo de visión
+      if (pressed.z || mouse.wheel) { OPTS.fovI = clamp(pressed.z ? (OPTS.fovI + 1) % CK.fovs.length : OPTS.fovI + mouse.wheel, 0, CK.fovs.length - 1); saveOpts(); toast('CAMPO DE VISION ' + Math.round(CK.fovs[OPTS.fovI] * 57.3) + ' GRADOS'); }
       if (pressed.n) { OPTS.mini = !OPTS.mini; saveOpts(); }
-      if (pressed.v) { OPTS.cockpit = !OPTS.cockpit; saveOpts(); toast(OPTS.cockpit ? 'VISTA TRASERA: RATON PILOTA · W/S GAS · A/D VOLTEAR' : 'VISTA CENITAL'); }
       updateGame(dt); break;
     case 'pause': updatePause(); break;
     case 'result': updateResult(); break;
   }
 }
-const cockpitOn = () => OPTS.cockpit && player && player.alive;
 function drawCursor() {
   const x = Math.round(mouse.x), y = Math.round(mouse.y);
   ctx.fillStyle = '#000'; ctx.fillRect(x - 1, y - 1, 3, 9); ctx.fillRect(x - 1, y - 1, 7, 3);
@@ -36,8 +33,7 @@ function render() {
   else if (G.state === 'hangar') { drawTitleBG(); ui(drawHangar); drawCursor(); }
   else {
     const cx = G.cam.x, cy = G.cam.y;
-    if (cockpitOn()) { const sh = G.shake; ctx.save(); ctx.translate(rand(-sh, sh) * 0.4, rand(-sh, sh) * 0.4); drawCockpit(); ctx.restore(); drawHUD(true); }
-    else { drawWorld(); drawHUD(); }
+    const sh = G.shake; ctx.save(); ctx.translate(rand(-sh, sh) * 0.4, rand(-sh, sh) * 0.4); drawCockpit(); ctx.restore(); drawHUD();
     G.cam.x = cx; G.cam.y = cy;
     if (G.state === 'pause') { ui(drawPause); drawCursor(); }
     if (G.state === 'result') { ui(drawResult); drawCursor(); }
@@ -66,7 +62,6 @@ function frame(now) {
   if (q.get('auto')) controlPlayer = function (dt) { if (!player.ai) player.ai = { st: 'pursue', t: 0, rt: 0, jink: 0, off: 0, order: 'free', role: 'fighter' }; aiShip(player, dt); };
   const dump = () => { const d = document.getElementById('dbg') || document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'dbg' })); d.textContent += JSON.stringify({ t: +G.time.toFixed(1), st: G.state, over: G.over, p: player && { alive: player.alive, hull: player.hull | 0, sh: player.shield | 0, x: player.x | 0, y: player.y | 0, k: player.kills }, cam: [G.cam.x | 0, G.cam.y | 0], spec: G.spectate && [G.spectate.x | 0, G.spectate.y | 0], a0: alive(0).length, a1: alive(1).length, caps: ents.filter(e => e.kind === 'cap').map(c => [c.name, c.hull | 0, c.gens.map(g => g.hp | 0)]), objs: G.objs, rocks: rocks.length,  shots: shots.length }) + '\n'; };
   if (q.get('god')) player.god = true;
-  if (q.has('cockpit')) { OPTS.cockpit = q.get('cockpit') === '1'; }
   for (let k = 0, n = +(q.get('warp') || 0); k < n && G.state === 'play'; k++) { update(1 / 60); pressed = {}; if (q.get('dump') && k % (+q.get('dump')) === 0) dump(); }
   if (q.get('dump')) dump();
 })();

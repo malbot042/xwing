@@ -6,7 +6,6 @@
 const mode = () => MODES[G.modeI].id;
 const myShipId = () => ROSTER[G.fac][G.shipI % 4];
 const rivalShipId = () => ROSTER[otherFac(G.fac)][G.rivalI % 4];
-const worldMouse = () => ({ x: G.cam.x - W / 2 + mouse.x, y: G.cam.y - H / 2 + mouse.y });
 
 function resetWorld() {
   ents = []; shots = []; torps = []; parts = []; fx = []; pickups = []; gates = []; rocks = []; cells.clear();
@@ -48,9 +47,9 @@ function startGame() {
 
 // ---------- control del jugador ----------
 function controlPlayer(dt) {
-  const p = player, I = p.in, wm = worldMouse();
+  const p = player, I = p.in;
   I.pitch = null; I.prate = null; I.yrate = null; I.rollIn = 0; p.gunDir = null;
-  if (OPTS.cockpit) {
+  {
     // el ratón pilota: la nave gira y cabecea hacia el punto de mira (respecto a la propia nave,
     // así que ladeada, «arriba» es hacia su techo). A/D la voltean sobre su eje
     let ay = 0, ap = 0;
@@ -68,34 +67,21 @@ function controlPlayer(dt) {
     if (pad && Math.abs(pad.ax) + Math.abs(pad.ay) > 0.2) { mouse.x = W / 2 + pad.ax * W * 0.3; mouse.y = Math.round(H * 0.44) + pad.ay * H * 0.3; }
     cockpitAim(p, dt);
   }
-  // vista cenital: la altitud se ajusta sola hacia el blanco o el siguiente objetivo
-  else {
-    const w = G.waypts.find(w => w.z != null); I.tz = p.target && p.target.alive ? zOf(p.target) + (p.target.kind === 'cap' ? 40 : 0) : w ? w.z : p.z * 0.98;
-    if (pad && (Math.abs(pad.ax) + Math.abs(pad.ay) > 0.3)) I.aim = Math.atan2(pad.ay, pad.ax);
-    else if (Math.hypot(wm.x - p.x, wm.y - p.y) > 6) I.aim = Math.atan2(wm.y - p.y, wm.x - p.x);
-  }
-  if (OPTS.cockpit) {
-    // gas: W / S (o flechas) aceleran y frenan; sin tocar, velocidad de crucero. ← / →: tonel de esquiva
-    I.th = (K('w') || K('arrowup') ? 1 : 0) - (K('s') || K('arrowdown') ? 1 : 0);
-    if (pad && Math.abs(pad.ay) > 0.3 && !(Math.abs(pad.ax) > 0.2)) I.th = 0;
-    if (pressed.arrowleft) I.roll = -1; else if (pressed.arrowright) I.roll = 1;
-    if (pad && pressed.padroll) I.roll = pad.mx < 0 ? -1 : 1;
-  } else {
-    I.th = (K('w') || K('arrowup') ? 1 : 0) - (K('s') || K('arrowdown') ? 1 : 0);
-    // A / D: tonel lateral (esquiva)
-    if (pressed.a || pressed.arrowleft) I.roll = -1; else if (pressed.d || pressed.arrowright) I.roll = 1;
-    if (pad) { if (Math.abs(pad.my) > 0.3) I.th = clamp(-pad.my, -1, 1); if (pressed.padroll) I.roll = pad.mx < 0 ? -1 : 1; }
-  }
+  // gas: W / S (o flechas) aceleran y frenan; sin tocar, velocidad de crucero. ← / →: tonel de esquiva
+  I.th = (K('w') || K('arrowup') ? 1 : 0) - (K('s') || K('arrowdown') ? 1 : 0);
+  if (pad && Math.abs(pad.ay) > 0.3 && !(Math.abs(pad.ax) > 0.2)) I.th = 0;
+  if (pressed.arrowleft) I.roll = -1; else if (pressed.arrowright) I.roll = 1;
+  if (pad && pressed.padroll) I.roll = pad.mx < 0 ? -1 : 1;
   I.boost = K('shift') || K(' ');
   if (mouse.down || K('padfire') || K('j')) fireLasers(p);
   if (pressed.rmb || pressed.padtorp || pressed.f || pressed.k) {
     // el torpedo fija el blanco bajo la mira si no hay otro
-    if (!p.target) { const c = enemyNearCursor(140); if (c) setTarget(c); }
+    if (!p.target) { const c = enemyNearCursor(); if (c) setTarget(c); }
     if (!fireTorp(p)) { if (p.torps <= 0) { SFX.deny(); toast('SIN ' + (TORP[p.t.torp] ? TORP[p.t.torp].short : 'TORPEDOS')); } }
   }
   if (p.t.turret) turretGunner(p, dt);
   // blancos: R el más cercano a la mira, Q / Tab el siguiente por distancia, E el que te ataca
-  if (pressed.r) { const c = enemyNearCursor(1e9); if (c) setTarget(c); }
+  if (pressed.r) { const c = enemyNearCursor(); if (c) setTarget(c); }
   if (pressed.q || pressed.tab) cycleTarget();
   if (pressed.e) { const a = ents.filter(e => e.alive && e.kind === 'ship' && isFoe(p, e) && e.ai && e.ai.tgt === p).sort((a, b) => dist(a, p) - dist(b, p))[0]; if (a) setTarget(a); else SFX.deny(); }
   if (p.target && !p.target.alive) p.target = null;
@@ -148,15 +134,10 @@ function cockpitAim(p, dt) {
   const g0 = f * cp - u * sp, gz = f * sp + u * cp;
   p.gunDir = { x: g0 * ca - l * sa, y: g0 * sa + l * ca, z: gz };
 }
-function enemyNearCursor(maxD) {
-  if (OPTS.cockpit) {
-    // vista trasera: el enemigo que se ve más cerca del punto de mira
-    let best = null, bs = 1e9;
-    for (const e of ents) { if (!e.alive || !isFoe(player, e)) continue; const ap = aimPoint(e, player), q = ckPt(ap.x, ap.y, zOf(e)); if (!q) continue; const sc = Math.hypot(q.x - mouse.x, q.y - mouse.y) + q.f / 60; if (sc < bs) { bs = sc; best = e; } }
-    return best;
-  }
-  const wm = worldMouse(); let best = null, bd = maxD;
-  for (const e of ents) { if (!e.alive || !isFoe(player, e)) continue; const p = e.kind === 'cap' ? e : e, d = Math.hypot(p.x - wm.x, p.y - wm.y) - (e.kind === 'cap' ? e.R * 0.6 : 0); if (d < bd) { bd = d; best = e; } }
+// el enemigo que se ve más cerca del punto de mira
+function enemyNearCursor() {
+  let best = null, bs = 1e9;
+  for (const e of ents) { if (!e.alive || !isFoe(player, e)) continue; const ap = aimPoint(e, player), q = ckPt(ap.x, ap.y, zOf(e)); if (!q) continue; const sc = Math.hypot(q.x - mouse.x, q.y - mouse.y) + q.f / 60; if (sc < bs) { bs = sc; best = e; } }
   return best;
 }
 function setTarget(e) { if (player.target !== e) { player.target = e; player.lock = 0; player.locked = false; SFX.sw(); } }
@@ -172,15 +153,15 @@ function updateGame(dt) {
   if (player && player.alive) controlPlayer(dt); else engineOff();
   for (const e of ents) if (e.alive && e.kind === 'ship') { if (e.ai && e !== player) { aiShip(e, dt); if (e.t.turret) turretGunner(e, dt); } shipPhysics(e, dt); }
   for (const e of ents) if (e.alive && e.kind === 'cap') updateCap(e, dt);
-  if (OPTS.cockpit) updateChase(dt); else CAM.ok = false;
+  updateChase(dt);
   collide(dt); updateShots(dt); updateTorps(dt); updateRocks(dt); updateParts(dt);
   ents = ents.filter(e => e.alive || e === player);
-  for (const p of pickups) { p.a += dt; if (!p.got && player && player.alive && Math.hypot(p.x - player.x, p.y - player.y) < 22 && (!OPTS.cockpit || Math.abs(p.z - player.z) < 30)) { p.got = true; SFX.pickup(); if (G.impl.onPickup) G.impl.onPickup(p); } }
+  for (const p of pickups) { p.a += dt; if (!p.got && player && player.alive && Math.hypot(p.x - player.x, p.y - player.y) < 22 && Math.abs(p.z - player.z) < 30) { p.got = true; SFX.pickup(); if (G.impl.onPickup) G.impl.onPickup(p); } }
   G.impl.update(dt);
-  // cámara: sigue a la nave (o al compañero que se observa) y se adelanta hacia la mira
-  const f = player && player.alive ? player : G.spectate && G.spectate.alive ? G.spectate : null;
-  if (f) {
-    const ck = OPTS.cockpit && f === player, mx = ck ? Math.cos(f.a) * 350 : (mouse.x - W / 2) * 0.28, my = ck ? Math.sin(f.a) * 350 : (mouse.y - H / 2) * 0.28, tx = f.x + f.vx * 0.25 + (f === player ? mx : 0), ty = f.y + f.vy * 0.25 + (f === player ? my : 0);
+  // centro del mundo cargado (asteroides, mapa): un poco por delante de la nave que se sigue
+  const f = viewShip();
+  if (f && f.alive) {
+    const tx = f.x + f.vx * 0.25 + Math.cos(f.a) * 350, ty = f.y + f.vy * 0.25 + Math.sin(f.a) * 350;
     G.cam.x = lerp(G.cam.x, tx, clamp(dt * 6, 0, 1)); G.cam.y = lerp(G.cam.y, ty, clamp(dt * 6, 0, 1));
   }
   // intensidad para la música
@@ -250,7 +231,7 @@ const MODES_IMPL = {
       if (pressed.g) { this.course(); toast('CIRCUITO REINICIADO'); }
       const g = gates[this.gi];
       if (this.gi > 0) this.gT += dt;
-      if (g && Math.hypot(p.x - g.x, p.y - g.y) < g.r && (!OPTS.cockpit || Math.abs(p.z - g.z) < g.r)) {
+      if (g && Math.hypot(p.x - g.x, p.y - g.y) < g.r && Math.abs(p.z - g.z) < g.r) {
         this.gi++; SFX.gate();
         if (this.gi >= gates.length) { const t = this.gT; banner('CIRCUITO COMPLETADO', t.toFixed(1) + ' S' + (!this.best || t < this.best ? ' · NUEVO RECORD' : ''), '#7dff3a'); if (!this.best || t < this.best) { this.best = t; store.set('gates', t); } this.course(); }
       }

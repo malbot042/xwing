@@ -1,8 +1,8 @@
 'use strict';
 // =====================================================================
-//  Vista trasera (V): el combate en 3D visto desde detrás de la nave.
-//  La cámara la sigue con un poco de retraso; WASD pilota y el ratón
-//  apunta los cañones.
+//  Vista trasera: el combate en 3D visto desde detrás de la nave.
+//  La cámara la sigue con un poco de retraso; el ratón pilota y apunta,
+//  W/S dan gas y A/D voltean.
 // =====================================================================
 
 const CK = { fov: 1.3, fovs: [0.95, 1.3, 1.65, 2.0], big: 1.6, eh: 0, near: 4, far: 3400, back: 115, up: 27, tilt: -0.11 };
@@ -13,8 +13,11 @@ const ckStars = (() => { const r = mulberry(7), a = []; for (let i = 0; i < 600;
 const ckBodies = (() => { const r = mulberry(99), a = []; for (let i = 0; i < 4; i++) a.push({ a: r() * 6.283, e: -0.25 + r() * 0.6, r: 10 + r() * 34, seed: (r() * 1e6) | 0 }); return a; })();
 
 // mundo → vista: f hacia delante, l a la derecha, u hacia arriba (con el cabeceo de la nave)
+// la nave que sigue la cámara: la tuya o, si has caído, el compañero que observas
+const viewShip = () => player && player.alive ? player : G.spectate && G.spectate.alive ? G.spectate : player;
 function updateChase(dt) {
-  const p = player; if (!p || !p.alive) { CAM.ok = false; return; }
+  const p = viewShip(); if (!p) { CAM.ok = false; return; }
+  if (!p.alive && CAM.ok) return;   // sin nadie a quien seguir, la cámara se queda donde cayó la nave
   if (!CAM.ok) { CAM.a = p.a; CAM.p = p.pitch; CAM.r = p.roll || 0; CAM.ok = true; }
   const k = 1 - Math.exp(-3.5 * dt);
   CAM.a = wrap(CAM.a + wrap(p.a - CAM.a) * k); CAM.p += (p.pitch - CAM.p) * k; CAM.r = (CAM.r || 0) + ((p.roll || 0) - (CAM.r || 0)) * (1 - Math.exp(-6 * dt));
@@ -159,8 +162,8 @@ const REAR_DRAW = {
     glow(GL.b, -1.6, 0.5, 1.4 + th * 2.5, 0.9); glow(GL.b, 1.6, 0.5, 1.4 + th * 2.5, 0.9);
   },
 };
-function ckDrawPlayer(q) {
-  const p = player, s = clamp(q.s, 0.5, 12);
+function ckDrawPlayer(q, p) {
+  const s = clamp(q.s, 0.5, 12);
   // la nave se inclina en los virajes, gira en el tonel y se ve un poco de lado si la cámara va retrasada
   const roll = (p.roll || 0) - (CAM.r || 0) + (p.bank || 0) * 0.5 + (p.rollT ? (1 - p.rollT / 0.45) * 6.283 * p.rollDir : 0);
   const side = clamp(Math.cos(wrap(p.a - CAM.a)), 0.55, 1);
@@ -188,7 +191,7 @@ function ckEdge(wx, wy, wz, col, label) {
   text((label ? label + ' ' : '') + Math.round(Math.hypot(wx - player.x, wy - player.y) / 10) + 'M', clamp(x - Math.cos(a) * 20, 24, W - 24), clamp(y - Math.sin(a) * 12 - 2, 10, H - 80), col, 1, 'center');
 }
 function ckHUD() {
-  const p = player, cx = W / 2, cy = CKh;
+  const p = player, cx = W / 2, cy = CKh, live = p.alive;
   // escala de cabeceo: línea de nivel y marcas cada 10 grados, inclinadas con el alabeo
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H - 70); ctx.clip();
   ctx.strokeStyle = 'rgba(120,200,160,0.45)'; ctx.lineWidth = 1;
@@ -201,6 +204,12 @@ function ckHUD() {
     if (k) text(String(Math.abs(k * 10)), qb.x + 4, qb.y - 2, 'rgba(120,200,160,0.7)', 1, 'left', null);
   }
   ctx.restore();
+  // derribado: solo las marcas de enemigos y objetivos
+  if (!live) {
+    for (const e of ents) if (e.alive && e.kind === 'ship' && e.side === 1) { const q = ckPt(e.x, e.y, e.z); if (ckOnScreen(q) && q.f < 2500) drawBrackets(q.x, q.y, Math.max(5, e.t.r * CK.big * q.s), 'rgba(255,74,58,0.55)'); }
+    for (const w of G.waypts) { const z = w.z != null ? w.z : 0, q = ckPt(w.x, w.y, z); if (ckOnScreen(q)) ckMarker(q, w.col, w.label, w.x, w.y); }
+    return;
+  }
   // morro: hacia dónde apunta la nave
   const cpn = Math.cos(p.pitch), nq = ckPt(p.x + Math.cos(p.a) * cpn * 900, p.y + Math.sin(p.a) * cpn * 900, p.z + Math.sin(p.pitch) * 900);
   if (nq) { const nx = nq.x, ny = nq.y; ctx.strokeStyle = 'rgba(160,220,255,0.6)'; ctx.beginPath(); ctx.moveTo(nx - 10, ny); ctx.lineTo(nx - 4, ny + 4); ctx.lineTo(nx, ny); ctx.lineTo(nx + 4, ny + 4); ctx.lineTo(nx + 10, ny); ctx.stroke(); }
@@ -234,10 +243,10 @@ function ckHUD() {
 }
 
 function drawCockpit() {
-  const p = player;
+  const p = viewShip();
   CK.fov = CK.fovs[OPTS.fovI | 0] || 1.3; CKf = W / 2 / Math.tan(CK.fov / 2); CKh = Math.round(H * 0.44);
   if (!CAM.ok) updateChase(0);
-  CKr = -(CAM.r || 0) - (p.bank || 0) * 0.2; CKrc = Math.cos(CKr); CKrs = Math.sin(CKr);
+  CKr = -(CAM.r || 0) - (p.alive ? p.bank || 0 : 0) * 0.2; CKrc = Math.cos(CKr); CKrs = Math.sin(CKr);
   ckBackground();
   // todo lo visible, ordenado de lejos a cerca
   const L = [];
@@ -256,7 +265,7 @@ function drawCockpit() {
     const e = o.e;
     if (o.k === 'cap') { ckDrawCap(e); continue; }
     const q = ckPt(e.x, e.y, e.z || 0); if (!q || q.x < -200 || q.x > W + 200 || q.y < -200 || q.y > H + 200) continue;
-    if (o.k === 'me') ckDrawPlayer(q);
+    if (o.k === 'me') ckDrawPlayer(q, e);
     else if (o.k === 'ship') ckDrawShip(e, q);
     else if (o.k === 'rock') ckDrawRock(e, q);
     else if (o.k === 'gate') { const r = e.r * q.s, cur = G.impl.gi === e.i; ctx.strokeStyle = cur ? '#ffd23a' : 'rgba(255,210,58,0.35)'; ctx.lineWidth = cur ? 2 : 1; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 6.283); ctx.stroke(); if (cur) text(String(e.i + 1), q.x, q.y - r - 8, '#ffd23a', 1, 'center'); }

@@ -7,9 +7,9 @@
 const hit = (x, y, w, h) => { const mx = umx(), my = umy(); return mx >= x && my >= y && mx < x + w && my < y + h; };
 const clickIn = (x, y, w, h) => pressed.lmb && hit(x, y, w, h);
 const CONTROLS = [
-  ['W / S', 'ACELERAR / FRENAR'], ['A / D', 'TONEL (ESQUIVA)'], ['RATON', 'APUNTA EL MORRO'], ['CLIC IZQ.', 'LASER'], ['CLIC DER. / F', 'TORPEDO / MISIL'],
-  ['MAYUS / ESP.', 'TURBO'], ['R · Q · E', 'BLANCO: MIRA · SIG. · ATACANTE'], ['1 · 2 · 3', 'ESCUADRA: ATACAR · CUBRIR · LIBRE'],
-  ['V', 'VISTA TRASERA: RATON PILOTA'], ['Z · N · C · M', 'ZOOM · MAPA · CRT · SONIDO'], ['P / ESC', 'PAUSA'],
+  ['RATON', 'PILOTA Y APUNTA'], ['W / S', 'ACELERAR / FRENAR'], ['A / D', 'VOLTEAR LA NAVE'], ['FLECHA IZ/DE', 'TONEL (ESQUIVA)'],
+  ['CLIC IZQ.', 'LASER'], ['CLIC DER. / F', 'TORPEDO DE FOTONES'], ['MAYUS / ESP.', 'TURBO'], ['R · Q · E', 'BLANCO: MIRA · SIG. · ATACANTE'],
+  ['1 · 2 · 3', 'ESCUADRA: ATACAR · CUBRIR · LIBRE'], ['Z · N · C · M', 'VISION · MAPA · CRT · SONIDO'], ['P / ESC', 'PAUSA'],
 ];
 
 // fondo animado del título: el espacio con cazas cruzando
@@ -40,7 +40,7 @@ function drawMenu() {
   const t = 'XWING';
   text(t, W / 2, 26, '#000', 7, 'center', null);
   text(t, W / 2 - 1, 24, '#ffd23a', 7, 'center', '#a05a10');
-  text('COMBATE ESPACIAL CENITAL · ALIANZA CONTRA IMPERIO', W / 2, 68, '#9fb0d0', 1, 'center');
+  text('COMBATE ESPACIAL EN 3D · ALIANZA CONTRA IMPERIO', W / 2, 68, '#9fb0d0', 1, 'center');
   for (let i = 0; i < 4; i++) {
     const y = 90 + i * 22, sel = i === G.menuSel, m = MODES[i];
     if (hit(W / 2 - 110, y - 3, 220, 18)) { if (mouse.moved && G.menuSel !== i) { G.menuSel = i; } if (pressed.lmb) { G.modeI = i; G.state = 'hangar'; G.hgRow = 0; SFX.ok(); } }
@@ -149,7 +149,7 @@ function drawPause() {
   });
   box(40, 141, W - 80, 70);
   CONTROLS.forEach(([k, d], i) => { const x = 46 + (i % 2) * 198, y = 146 + (i >> 1) * 11; text(k, x, y, '#ffd23a'); text(d, x + 54, y, '#a8b4c8'); });
-  text('ZOOM: ' + ZOOMS[ZI][2] + ' · CRT: ' + (OPTS.crt ? 'SI' : 'NO') + ' · SONIDO: ' + (AU.on ? 'SI' : 'NO'), W / 2, 216, '#8a9ab0', 1, 'center');
+  text('VISION: ' + Math.round(CK.fovs[OPTS.fovI | 0] * 57.3) + ' GRADOS · CRT: ' + (OPTS.crt ? 'SI' : 'NO') + ' · SONIDO: ' + (AU.on ? 'SI' : 'NO'), W / 2, 216, '#8a9ab0', 1, 'center');
 }
 
 // ---------- resultado ----------

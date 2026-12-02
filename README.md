@@ -1,8 +1,8 @@
-# XWING · combate espacial cenital
+# XWING · combate espacial en 3D
 
 ## ▶ [Jugar ahora: https://malbot042.github.io/xwing/](https://malbot042.github.io/xwing/)
 
-Shooter espacial 2D con vista cenital, con la misma pantalla CRT plana y fuente pixel que [XENO MARINE](../alien) y [STEEL HORIZON 2D](../mechwarrior-2d). Pilotas cazas y bombarderos de la **Alianza** o del **Imperio** en un espacio infinito. **WASD vuela, el ratón apunta, el botón izquierdo dispara el láser y el derecho, torpedos.**
+Combate espacial en 3D visto desde detrás de tu nave, con la misma pantalla CRT y fuente pixel que [XENO MARINE](../alien) y [STEEL HORIZON 2D](../mechwarrior-2d). Pilotas cazas y bombarderos de la **Alianza** o del **Imperio** en un espacio infinito. **El ratón pilota y apunta, W/S aceleran y frenan, A/D voltean la nave, el botón izquierdo dispara el láser y el derecho, torpedos de fotones.**
 
 HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el navegador (funciona también desde `file://`).
 
@@ -21,20 +21,21 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 
 | Entrada | Acción |
 |---------|--------|
-| W / S | Acelerar / frenar. Sin tocar nada vuelas a velocidad de crucero; nunca te paras ni vas marcha atrás |
-| | En vista cenital la altitud se ajusta sola hacia el blanco o el objetivo. **En vista trasera los controles cambian** (ver abajo) |
-| A / D (o ← / →) | Tonel lateral: esquiva rápida hacia ese lado; durante el giro los láseres no te tocan (gasta energía, 1 s de espera) |
-| Ratón | El morro gira hacia la mira y la nave va siempre hacia donde apunta. El punto azul delante de la nave marca hacia dónde disparan los cañones ahora mismo |
+| Ratón | **Pilota:** la nave gira y cabecea hacia el punto de mira, con más fuerza cuanto más lo apartes del morro (con la mira sobre la marca del morro, vuela recta). Es respecto a la nave: ladeada, «arriba» es hacia su techo, así que ladear y tirar hacia arriba da un viraje cerrado, y mantener la mira arriba da un **rizo** completo |
+| | **Apunta:** los cañones disparan hacia la mira dentro de un cono de unos 25 grados alrededor del morro; fuera del cono la mira se vuelve gris y los disparos salen por el borde (cuadradito) |
+| Mira sobre un enemigo | Lo **enfoca** (la mira se pone roja): pasa a ser tu blanco y los cañones apuntan solos a su punto de anticipación |
+| W / S (o ↑ / ↓) | Acelerar / frenar. Sin tocar nada vuelas a velocidad de crucero; nunca te paras ni vas marcha atrás |
+| A / D | **Voltear** la nave sobre su eje (alabeo). Al soltar cerca de la posición derecha, se endereza sola; boca abajo, sigue así hasta que la voltees |
+| ← / → | Tonel de esquiva: durante el giro los láseres no te tocan (gasta energía, 1 s de espera) |
 | Clic izquierdo / J | Láser (gasta energía, se recarga sola) |
-| Clic derecho / F | Torpedo, misil o bomba. Con el blanco **blocado** persigue al blanco; sin blocaje sale recto |
+| Clic derecho / F | Torpedo de fotones (o bomba). Con el blanco **blocado** lo persigue; sin blocaje sale recto. Se recargan solos |
 | Mayús / Espacio | Turbo: más velocidad y aceleración, menos maniobra; gasta energía |
 | R | Fijar el enemigo más cercano a la mira |
 | Q / Tab | Siguiente enemigo por distancia |
 | E | Fijar a quien te está atacando |
 | 1 · 2 · 3 | Órdenes a la escuadra: atacar mi blanco · cubrirme · libre acción |
-| V | **Vista trasera** / vista cenital |
-| Z / rueda | Zoom (cerca, normal, lejos, muy lejos); en vista trasera, campo de visión (54 a 115 grados) |
-| N · C · M | Minimapa · efecto CRT · sonido |
+| Z / rueda | Campo de visión (54 a 115 grados) |
+| N · C · M | Mapa del panel · efecto CRT · sonido |
 | P / Esc | Pausa (continuar, reiniciar, hangar, menú) |
 
 **Mando:** stick izquierdo acelerar/frenar, LB o B tonel hacia donde empujes el stick, stick derecho apunta, RT láser, LT/RB torpedo, A turbo, X fijar blanco, Y siguiente, Start pausa.
@@ -45,7 +46,7 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 
 ## Panel de mando
 
-Toda la información va en una franja baja en la parte inferior (en las dos vistas); arriba solo quedan los mensajes de radio y los avisos.
+Toda la información va en una franja baja en la parte inferior; arriba solo quedan los mensajes de radio y los avisos.
 
 | Sección | Qué muestra |
 |---------|-------------|
@@ -66,36 +67,22 @@ El vuelo es arcade, como un avión en la atmósfera y no como una nave en el vac
 - Los **virajes cerrados cuestan velocidad** y en las curvas la nave **derrapa** un poco hacia fuera.
 - Al girar, la nave se inclina.
 - **Altitud:** el combate tiene tres dimensiones dentro de una capa de unos ±380 m, con techo y fondo que enderezan la nave. **Subir cuesta velocidad y picar la da** (gravedad arcade). Las naves grandes ocupan de su cubierta hacia abajo: puedes pasar rozando por encima o por debajo de ellas.
-- En vista cenital, las naves más altas se ven más grandes y lo que pasa por debajo de una nave capital queda tapado por ella. Los láseres corrigen solos la altura si el blanco está delante; en vista trasera esa ayuda es pequeña y tienes que apuntar tú. El panel muestra tu altitud y la del blanco (^ por encima, V por debajo) y el radar marca con un punto si un contacto está arriba o abajo.
+- Los láseres corrigen muy poco la altura: tienes que apuntar tú. El panel muestra tu altitud y la del blanco (^ por encima, V por debajo) y el radar marca con un punto si un contacto está arriba o abajo.
 
-## Vista trasera
+## Vista
 
-Con **V** pasas de la vista cenital a la trasera y vuelves; se recuerda entre partidas. Es el mismo combate en 3D visto desde detrás de tu nave:
+El combate se ve en 3D desde detrás de tu nave:
 
 - La cámara va detrás y un poco por encima, y sigue a la nave con un ligero retraso: en los virajes y los picados se ve cómo la nave se inclina, gira y se adelanta a la cámara. Cada caza tiene su silueta trasera, con los motores encendidos según el empuje.
-
 - Los cazas se ven en escorzo según su rumbo y según los mires desde arriba o desde abajo (un poco más grandes de lo real para que se distingan), y las naves capitales, como bloques con cubierta, costados, quilla, cúpulas generadoras y torretas.
 - Estrellas y planetas al fondo giran con tu rumbo; el polvo espacial cercano da sensación de velocidad.
-- **Controles:** el ratón pilota y apunta; el teclado lleva el gas y el alabeo.
-
-  | Entrada | Acción |
-  |---------|--------|
-  | Ratón | **Pilota:** la nave gira y cabecea hacia el punto de mira, con más fuerza cuanto más lo apartes del morro (con la mira sobre la marca del morro, vuela recta). Es respecto a la nave: ladeada, «arriba» es hacia su techo, así que ladear y tirar hacia arriba da un viraje cerrado, y mantener la mira arriba da un **rizo** completo |
-  | | **Apunta:** los cañones disparan hacia la mira dentro de un cono de unos 25 grados alrededor del morro; fuera del cono la mira se vuelve gris y los disparos salen por el borde (cuadradito) |
-  | Mira sobre un enemigo | Lo **enfoca** (la mira se pone roja): pasa a ser tu blanco y los cañones apuntan solos a su punto de anticipación |
-  | W / S (o ↑ / ↓) | Acelerar / frenar; sin tocar, velocidad de crucero |
-  | A / D | **Voltear** la nave sobre su eje (alabeo). Al soltar cerca de la posición derecha, se endereza sola; boca abajo, sigue así hasta que la voltees |
-  | ← / → | Tonel de esquiva |
-  | Mayús / Espacio | Turbo |
-  | Clic izquierdo / derecho | Láser / torpedo, como en cenital |
-
 - Sin mando y cerca del nivel, la nave se nivela sola, planeando. En lo alto de un rizo pierdes velocidad y la recuperas al bajar; puedes volar boca abajo.
 - **Recuperar arriba y abajo tras un rizo:** después de medio rizo vas boca abajo y con el rumbo invertido. Voltea con A o D: en cuanto la nave se acerca a la posición derecha, se endereza sola y la cámara, el horizonte y la escala de cabeceo vuelven a su sitio (la maniobra Immelmann: medio rizo y medio tonel para dar la vuelta).
 - La marca en forma de W, por delante de la nave, indica hacia dónde apunta el morro.
-- El horizonte se inclina un poco en los virajes. Una escala de cabeceo marca la línea de nivel y cada 10 grados, y el altímetro muestra altitud, velocidad vertical y el aviso de techo o fondo de combate.
-- R fija el enemigo que se ve más cerca del punto de mira. El blanco lleva corchetes, blocaje y rombo de anticipación como en cenital; si queda fuera de la vista, una flecha en el borde indica hacia qué lado girar.
-- Los objetivos se marcan con un rombo y su distancia, o con una flecha si están fuera de la vista. El radar y los paneles van abajo, como en cenital.
-- Al caer, la vista pasa a cenital para seguir a tus compañeros.
+- El horizonte se inclina un poco en los virajes. Una escala de cabeceo marca la línea de nivel y cada 10 grados; cerca del techo o del fondo de combate aparece un aviso.
+- R fija el enemigo que se ve más cerca del punto de mira. El blanco lleva corchetes, arco de blocaje y rombo de anticipación; si queda fuera de la vista, una flecha en el borde indica hacia qué lado girar.
+- Los objetivos se marcan con un rombo y su distancia, o con una flecha si están fuera de la vista.
+- Al caer, la cámara sigue a un compañero vivo (en los modos con escuadra, Enter para pilotarlo) o se queda donde caíste.
 
 ## Naves
 
@@ -155,8 +142,8 @@ js/world.js    estado global, asteroides por celdas, partículas y efectos
 js/ship.js     vuelo, láseres, torpedos, blocaje, daño, naves capitales y torretas, colisiones
 js/ai.js       IA de cazas y bombarderos
 js/modes.js    control del jugador, entrenamiento, duelo, 5 vs 5 y misiones
-js/render.js   fondo, sprites de las naves, HUD, radar y minimapa
-js/cockpit.js  vista trasera: cámara de persecución, proyección 3D, siluetas traseras y HUD
+js/render.js   fondo del título, siluetas del hangar, HUD y panel de mando (radar, mapa)
+js/cockpit.js  la vista: cámara de persecución, proyección 3D, naves, asteroides, siluetas traseras y HUD
 js/ui.js       menú, hangar, pausa y resultado
 js/main.js     bucle principal y arranque directo para pruebas
 ```
@@ -169,7 +156,6 @@ Parámetros de URL para arrancar directamente (útiles con un navegador sin inte
 index.html?demo=squad&fac=imp&ship=1          # modo (train, duel, squad, mission), bando y nave (0-3)
 index.html?demo=mission&mission=2&diff=2      # misión (0-4) y dificultad (0-2)
 index.html?demo=duel&rival=3                  # rival del duelo (0-3)
-index.html?demo=squad&cockpit=1               # empieza en vista trasera (0 cenital)
 index.html?demo=squad&auto=1&warp=3600        # el jugador vuela con la IA y se simulan 60 s
 index.html?demo=squad&auto=1&god=1&warp=6000&dump=600   # invulnerable; vuelca el estado en la página
 index.html?screen=hangar&mode=mission

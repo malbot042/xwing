@@ -146,7 +146,7 @@ function fireLasers(s) {
   s.cd = g.cd; s.energy -= g.cost;
   const F = FAC[s.fac] || { laser: '#ff60ff', core: '#ffe0ff', gl: 'p' };
   // en vista trasera los cañones del jugador siguen al punto de mira (gunDir)
-  const gd = s === player && OPTS.cockpit && s.gunDir, cp = Math.cos(s.pitch);
+  const gd = s === player && s.gunDir, cp = Math.cos(s.pitch);
   const ca = gd ? gd.x : Math.cos(s.a) * cp, sa = gd ? gd.y : Math.sin(s.a) * cp;
   const vz = gd ? gd.z * g.spd : vertAim(s, g.spd, Math.sin(s.pitch) * g.spd, 0.5);
   // convergencia: todos los cañones apuntan al mismo punto, a la distancia del blanco
