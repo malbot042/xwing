@@ -7,16 +7,21 @@
 const SAVE = store.get('prefs', {});
 const G = {
   state: 'menu', t: 0, frame: 0, shake: 0, hurt: 0, inten: 0,
-  modeI: SAVE.modeI | 0, fac: SAVE.fac || 'reb', shipI: SAVE.shipI | 0, rivalI: SAVE.rivalI | 0, missionI: SAVE.missionI | 0, diffI: SAVE.diffI == null ? 1 : SAVE.diffI,
+  modeI: SAVE.modeI | 0, fac: SAVE.fac || 'reb', shipI: SAVE.shipI | 0, rivalI: SAVE.rivalI | 0, missionI: SAVE.missionI | 0, diffI: SAVE.diffI == null ? 1 : SAVE.diffI, sceneI: SAVE.sceneI | 0,
   menuSel: SAVE.modeI | 0, hgRow: 0, pauseSel: 0,
   cam: { x: 0, y: 0 }, msgs: [], seed: 1,
 };
-function savePrefs() { store.set('prefs', { modeI: G.modeI, fac: G.fac, shipI: G.shipI, rivalI: G.rivalI, missionI: G.missionI, diffI: G.diffI }); }
+function savePrefs() { store.set('prefs', { modeI: G.modeI, fac: G.fac, shipI: G.shipI, rivalI: G.rivalI, missionI: G.missionI, diffI: G.diffI, sceneI: G.sceneI }); }
 const DONE = store.get('done', {});   // misiones completadas por bando: { 'reb:patrol': mejor tiempo }
 
 let ents = [], shots = [], torps = [], parts = [], fx = [], pickups = [], gates = [];
 let player = null;
 const diff = () => DIFFS[G.diffI];
+const scene = () => SCENES[G.sceneI] || SCENES[0];
+// suelo de la capa de combate (y la zanja de la Estrella de la Muerte, 100 m más honda)
+const TRENCH_W = 60, TRENCH_D = 100;
+const floorBase = () => scene().floor != null ? scene().floor : -(ZMAX + 90);
+const floorAt = (x, y) => floorBase() - (scene().trench && Math.abs(y) < TRENCH_W ? TRENCH_D : 0);
 
 // ---------- mensajes de radio ----------
 function radio(who, txt, col = '#c8e0ff') { G.msgs.push({ who, txt, col, t: 5 }); if (G.msgs.length > 4) G.msgs.shift(); SFX.radio(); }
@@ -28,13 +33,14 @@ let rocks = [];                       // activos (los de las celdas cercanas + f
 const cells = new Map();              // clave → rocas de esa celda
 function rockPoly(rng, r) { const n = 9 + (r > 30 ? 3 : 0), p = []; for (let i = 0; i < n; i++) { const a = i / n * 6.283, k = 0.72 + rng() * 0.32; p.push([Math.cos(a) * r * k, Math.sin(a) * r * k]); } return p; }
 function makeRock(x, y, r, rng, key, id) {
-  return { x, y, z: (hash(x | 0, y | 0) - 0.5) * 2 * (ZMAX - 40), r, vx: 0, vy: 0, a: rng() * 6.28, va: (rng() - 0.5) * 0.6, hp: r * r * 0.12, poly: rockPoly(rng, r), shade: 0.75 + rng() * 0.4, key, id, hit: 0 };
+  return { x, y, z: Math.max((hash(x | 0, y | 0) - 0.5) * 2 * (ZMAX - 40), floorBase() + r + 30), r, vx: 0, vy: 0, a: rng() * 6.28, va: (rng() - 0.5) * 0.6, hp: r * r * 0.12, poly: rockPoly(rng, r), shade: 0.75 + rng() * 0.4, key, id, hit: 0 };
 }
 function rockDensityAt(cx, cy) {
   if (G.rockMul === 0) return 0;
   let d = fbm(cx * 0.32 + 50, cy * 0.32 + 50, G.seed % 97);
   let n = d > 0.6 ? (d - 0.6) * 70 : (hash(cx * 7 + G.seed, cy * 13) < 0.12 ? 1 : 0);
   // campo forzado por la misión (recuperación)
+  n *= scene().rocks;   // el escenario: más rocas junto a Hoth, ninguna en la atmósfera
   if (G.field) { const dx = (cx + 0.5) * CELL - G.field.x, dy = (cy + 0.5) * CELL - G.field.y; if (Math.hypot(dx, dy) < G.field.r) n = Math.max(n, 9); }
   // zonas despejadas (bases, salida)
   for (const c of G.clear || []) if (Math.hypot((cx + 0.5) * CELL - c.x, (cy + 0.5) * CELL - c.y) < c.r + CELL * 0.7) n = 0;

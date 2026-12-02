@@ -332,7 +332,7 @@ function panelSys(p, x, y, w, h) {
   text(String(Math.round(sp)), gx, gy + 6, p.boost ? '#ffffff' : '#c8d0e0', 1, 'center', null);
   text(p.boost ? 'TURBO' : 'VEL', gx, y + 2, p.boost ? ((G.t * 6 | 0) % 2 ? '#ffffff' : '#ffd23a') : '#3e6080', 1, 'center', null);
   const zt = Math.round(p.z / 10), vz = Math.round(p.vz / 10);
-  text('A' + (zt > 0 ? '+' : '') + zt, x + 3, y + h - 15, Math.abs(p.z) > ZMAX - 40 ? '#ff4a3a' : '#8a9ab0', 1, 'left', null);
+  text('A' + (zt > 0 ? '+' : '') + zt, x + 3, y + h - 15, p.z > ZMAX - 40 || p.z < Math.max(-ZMAX + 40, floorBase() + 60) ? '#ff4a3a' : '#8a9ab0', 1, 'left', null);
   text((vz > 0 ? '^' : vz < 0 ? 'V' : '=') + Math.abs(vz), x + 3, y + h - 7, vz > 2 ? '#7dff3a' : vz < -2 ? '#ffd23a' : '#6a7a90', 1, 'left', null);
   // columnas: escudo, casco, energía
   const cx0 = x + 36, ch = h - 16, cols = [['E', p.t.shield ? p.shield / p.t.shield : 0, '#5ab0ff'], ['C', p.hull / p.maxHull, lvlCol(p.hull / p.maxHull)], ['N', p.energy / 100, p.boost ? '#ffffff' : '#ffd23a']];
@@ -341,7 +341,7 @@ function panelSys(p, x, y, w, h) {
   const tx = x + w - 9, th = h - 6, ty = y + 3;
   ctx.fillStyle = '#0e1824'; ctx.fillRect(tx, ty, 5, th);
   const zz = z => ty + th / 2 - z / (ZMAX + 90) * th / 2;
-  ctx.fillStyle = 'rgba(255,74,58,0.5)'; ctx.fillRect(tx, ty, 5, Math.round(zz(ZMAX - 40) - ty)); ctx.fillRect(tx, Math.round(zz(-(ZMAX - 40))), 5, Math.round(ty + th - zz(-(ZMAX - 40))));
+  ctx.fillStyle = 'rgba(255,74,58,0.5)'; ctx.fillRect(tx, ty, 5, Math.round(zz(ZMAX - 40) - ty)); const lo = Math.max(-ZMAX + 40, floorBase() + 60); ctx.fillRect(tx, Math.round(zz(lo)), 5, Math.round(ty + th - zz(lo)));
   for (let i = -3; i <= 3; i++) { ctx.fillStyle = i ? '#2a3a4a' : '#4a6a8a'; ctx.fillRect(tx, Math.round(zz(i * 120)), i ? 2 : 5, 1); }
   const my = Math.round(clamp(zz(p.z), ty, ty + th - 1)); P([[tx - 1, my], [tx - 5, my - 3], [tx - 5, my + 3]], '#7fe6ff'); ctx.fillStyle = '#7fe6ff'; ctx.fillRect(tx, my, 5, 1);
   const t = p.target; if (t && t.alive) { const ty2 = Math.round(clamp(zz(zOf(t)), ty, ty + th - 1)); ctx.fillStyle = '#ffd23a'; ctx.fillRect(tx + 1, ty2 - 1, 3, 3); }

@@ -56,24 +56,189 @@ function ckSky(az, el) {
   return ckRot(l / f * CKf, -u / f * CKf);
 }
 
+// ---------- astros ----------
+// cada tipo se pinta una vez por tamaño en un lienzo aparte (con su luz y su atmósfera)
+const bodyCache = new Map();
+function bodySprite(b, r) {
+  r = Math.max(4, Math.round(r / 3) * 3);
+  const key = b.type + ':' + r + ':' + b.seed; if (bodyCache.has(key)) return bodyCache.get(key);
+  if (bodyCache.size > 40) bodyCache.clear();
+  const S = r * 2 + 8, c = mk(S, S), x = c.getContext('2d'), rng = mulberry(b.seed * 977 + 13), o = S / 2;
+  const blob = (px, py, rx, ry, col, a, rot = 0) => { x.globalAlpha = a; x.fillStyle = col; x.beginPath(); x.ellipse(px, py, Math.max(0.5, rx), Math.max(0.5, ry), rot, 0, 6.283); x.fill(); x.globalAlpha = 1; };
+  x.save(); x.beginPath(); x.arc(o, o, r, 0, 6.283); x.clip();
+  if (b.type === 'gas') {
+    // bandas onduladas y remolinos
+    const pal = b.pal; x.fillStyle = pal[0]; x.fillRect(0, 0, S, S);
+    let y = o - r; while (y < o + r) { const h = r * (0.04 + rng() * 0.12), col = pal[(rng() * pal.length) | 0]; x.fillStyle = col; x.globalAlpha = 0.7; x.beginPath(); x.moveTo(0, y); for (let k = 0; k <= 12; k++) x.lineTo(k / 12 * S, y + Math.sin(k * 1.3 + rng() * 2) * h * 0.25); x.lineTo(S, y + h); x.lineTo(0, y + h); x.fill(); y += h; }
+    x.globalAlpha = 1;
+    for (let i = 0; i < 40; i++) blob(o + (rng() - 0.5) * 2 * r, o + (rng() - 0.5) * 2 * r, r * (0.05 + rng() * 0.15), r * (0.01 + rng() * 0.03), pal[(rng() * pal.length) | 0], 0.5);
+    blob(o + r * 0.25, o + r * 0.3, r * 0.14, r * 0.07, pal[2], 0.8); blob(o + r * 0.25, o + r * 0.3, r * 0.08, r * 0.035, pal[3], 0.7);
+  } else if (b.type === 'desert') {
+    x.fillStyle = '#d8b07a'; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 90; i++) blob(o + (rng() - 0.5) * 2 * r, o + (rng() - 0.5) * 2 * r, r * (0.04 + rng() * 0.2), r * (0.02 + rng() * 0.1), rng() < 0.5 ? '#b88a56' : '#ecc898', 0.45, rng() * 3);
+    for (let i = 0; i < 14; i++) { const px = o + (rng() - 0.5) * 1.6 * r, py = o + (rng() - 0.5) * 1.6 * r, rr = r * (0.01 + rng() * 0.04); blob(px, py, rr, rr, '#9a7446', 0.6); blob(px - rr * 0.2, py - rr * 0.2, rr * 0.7, rr * 0.7, '#e8c898', 0.5); }
+  } else if (b.type === 'ice') {
+    x.fillStyle = '#dfe8f2'; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 70; i++) blob(o + (rng() - 0.5) * 2 * r, o + (rng() - 0.5) * 2 * r, r * (0.03 + rng() * 0.18), r * (0.02 + rng() * 0.08), rng() < 0.6 ? '#a8bcd4' : '#ffffff', 0.5, rng() * 3);
+    x.strokeStyle = 'rgba(120,150,190,0.5)'; x.lineWidth = Math.max(1, r / 120);
+    for (let i = 0; i < 18; i++) { let px = o + (rng() - 0.5) * 2 * r, py = o + (rng() - 0.5) * 2 * r; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 5; k++) { px += (rng() - 0.5) * r * 0.25; py += (rng() - 0.5) * r * 0.25; x.lineTo(px, py); } x.stroke(); }
+  } else if (b.type === 'forest') {
+    x.fillStyle = '#3c6a3a'; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 80; i++) blob(o + (rng() - 0.5) * 2 * r, o + (rng() - 0.5) * 2 * r, r * (0.04 + rng() * 0.2), r * (0.03 + rng() * 0.12), rng() < 0.5 ? '#2a4e2c' : '#5a8a4a', 0.5, rng() * 3);
+    for (let i = 0; i < 6; i++) blob(o + (rng() - 0.5) * 1.6 * r, o + (rng() - 0.5) * 1.6 * r, r * (0.05 + rng() * 0.08), r * (0.04 + rng() * 0.06), '#5a7a9a', 0.6);
+    for (let i = 0; i < 30; i++) blob(o + (rng() - 0.5) * 2 * r, o + (rng() - 0.5) * 2 * r, r * (0.06 + rng() * 0.2), r * (0.01 + rng() * 0.03), '#ffffff', 0.45, rng() - 0.5);
+  } else if (b.type === 'moon') {
+    x.fillStyle = '#a8a49c'; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 20; i++) { const px = o + (rng() - 0.5) * 1.8 * r, py = o + (rng() - 0.5) * 1.8 * r, rr = r * (0.05 + rng() * 0.15); blob(px, py, rr, rr, '#7a766e', 0.6); }
+  } else if (b.type === 'ds2' || b.type === 'ds') {
+    // estación de combate: esfera gris con paneles, zanja ecuatorial y el plato del superláser
+    x.fillStyle = '#8c9098'; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 160; i++) { const px = o + (rng() - 0.5) * 2 * r, py = o + (rng() - 0.5) * 2 * r, w = r * (0.02 + rng() * 0.06); x.fillStyle = rng() < 0.5 ? '#787c84' : '#a0a4ac'; x.globalAlpha = 0.6; x.fillRect(px, py, w, w * 0.5); }
+    x.globalAlpha = 1; x.fillStyle = '#3a3c42'; x.fillRect(0, o - r * 0.012, S, Math.max(1, r * 0.025));
+    const dx = o + r * 0.32, dy = o - r * 0.38, dr = r * 0.24; blob(dx, dy, dr, dr, '#62666e', 1); blob(dx + dr * 0.15, dy + dr * 0.15, dr * 0.75, dr * 0.75, '#7a7e86', 1); blob(dx, dy, dr * 0.12, dr * 0.12, '#3a3c42', 1);
+    if (b.type === 'ds2') {
+      // a medio construir: media esfera es solo el armazón
+      x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.moveTo(o - r * 1.1, o + r * 0.1); for (let k = 0; k <= 10; k++) x.lineTo(o - r + k / 10 * 2 * r, o + r * 0.1 + Math.sin(k * 2.1) * r * 0.08); x.lineTo(o + r * 1.1, o + r * 1.1); x.lineTo(o - r * 1.1, o + r * 1.1); x.fill(); x.globalCompositeOperation = 'source-over';
+      x.strokeStyle = 'rgba(150,156,166,0.7)'; x.lineWidth = Math.max(1, r / 60);
+      for (let k = 1; k < 6; k++) { x.beginPath(); x.ellipse(o, o, r * k / 6 * 1.0, r, 0, 0, 3.1416); x.stroke(); }
+      for (let k = 1; k < 5; k++) { const yy = o + k / 5 * r, ww = Math.sqrt(Math.max(0, r * r - (yy - o) * (yy - o))); x.beginPath(); x.moveTo(o - ww, yy); x.lineTo(o + ww, yy); x.stroke(); }
+    }
+  }
+  // luz: un lado iluminado y el otro en sombra
+  const g = x.createRadialGradient(o - r * 0.45, o - r * 0.4, r * 0.1, o, o, r * 1.3);
+  g.addColorStop(0, 'rgba(255,255,255,0.14)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,10,0.88)');
+  x.fillStyle = g; x.fillRect(0, 0, S, S); x.restore();
+  // atmósfera: borde brillante
+  const atm = { gas: 'rgba(255,200,140,0.5)', ice: 'rgba(190,220,255,0.6)', forest: 'rgba(160,210,255,0.5)', desert: 'rgba(255,220,170,0.45)' }[b.type];
+  if (atm) { x.strokeStyle = atm; x.lineWidth = Math.max(1, r / 40); x.beginPath(); x.arc(o, o, r, 2.4, 5.6); x.stroke(); }
+  bodyCache.set(key, c); return c;
+}
+function ckBodies2(sc) {
+  const list = sc.bodies === 'default' ? ckBodies.map(b => ({ type: 'gas', a: b.a, e: b.e, r: b.r / 420, pal: ['#6a5a8a', '#8a7aa8', '#4a3a6a', '#a898c0', '#5a4a7a'], seed: b.seed % 997 })) : sc.bodies;
+  for (const b of list) {
+    const q = ckSky(b.a + (G.skyA || 0), b.e); if (!q) continue;
+    const r = Math.min(b.r * CKf, 900); if (q.x < -r * 1.2 || q.x > W + r * 1.2 || q.y < -r * 1.2 || q.y > H + r * 1.2) continue;
+    const img = bodySprite(b, r); ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(CKr); ctx.drawImage(img, -img.width / 2, -img.height / 2); ctx.restore();
+  }
+}
+function ckSun(su, sky) {
+  if (!su) return; const q = ckSky(su.a + (G.skyA || 0), su.e); if (!q) return;
+  ctx.globalCompositeOperation = 'lighter'; const g = GL.w; glow(GL.y, q.x, q.y, H * (sky ? 0.5 : 0.35), 0.35); glow(g, q.x, q.y, 14, 1); ctx.globalCompositeOperation = 'source-over';
+  C(q.x, q.y, 5, `rgb(${su.col})`);
+}
+
+// ---------- cielo y suelo ----------
+// el horizonte en pantalla: en la vista sin alabeo es la recta y = tan(cabeceo)·focal
+function ckHorizon() { const cp = Math.cos(CAM.vp), sp = Math.sin(CAM.vp); return { y: clamp(sp / (Math.abs(cp) < 1e-3 ? 1e-3 : cp) * CKf, -W * 4, W * 4), down: cp > 0 }; }
+function ckSkyFill(cols) {
+  const h = ckHorizon(), B = W * 3;
+  ctx.save(); ctx.translate(W / 2, CKh); ctx.rotate(CKr);
+  // cielo: del cenit al horizonte
+  const g = ctx.createLinearGradient(0, h.y + (h.down ? -H * 1.2 : H * 1.2), 0, h.y);
+  g.addColorStop(0, cols[0]); g.addColorStop(0.75, cols[1]); g.addColorStop(1, cols[2]);
+  ctx.fillStyle = g; ctx.fillRect(-B, -B, B * 2, B * 2);
+  ctx.restore();
+}
+function ckGroundFill(sc) {
+  const h = ckHorizon(), B = W * 3, base = { ds: ['#5a5e66', '#2a2c32'], snow: ['#e4ecf4', '#b4c2d2'], clouds: ['#f8d0a4', '#e0a070'] }[sc.ground];
+  ctx.save(); ctx.translate(W / 2, CKh); ctx.rotate(CKr);
+  const y0 = h.y, y1 = h.down ? y0 + H * 1.5 : y0 - H * 1.5, g = ctx.createLinearGradient(0, y0, 0, y1);
+  const haze = Array.isArray(sc.sky) ? sc.sky[2] : '#3a3e48';
+  g.addColorStop(0, haze); g.addColorStop(0.08, base[0]); g.addColorStop(1, base[1]);
+  ctx.fillStyle = g; if (h.down) ctx.fillRect(-B, y0, B * 2, B); else ctx.fillRect(-B, -B + y0, B * 2, B);
+  ctx.restore();
+}
+// detalles del suelo alrededor de la cámara (se mueven con la nave: sensación de velocidad y altura)
+function ckGroundDetail(sc) {
+  const Zg = floorBase(), p = CAM;
+  if (sc.ground === 'ds') {
+    const Cg = 160, R0 = 1700, x0 = Math.floor((p.x - R0) / Cg), x1 = Math.floor((p.x + R0) / Cg), y0 = Math.floor((p.y - R0) / Cg), y1 = Math.floor((p.y + R0) / Cg);
+    // paneles de distinto tono y torres con luces
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const X = cx * Cg, Y = cy * Cg; if (sc.trench && Y < TRENCH_W && Y + Cg > -TRENCH_W) continue;
+      const h = hash(cx * 7 + 3, cy * 11 + 5); if (h > 0.7) continue;
+      const v = [ckView(X + 8, Y + 8, Zg), ckView(X + Cg - 8, Y + 8, Zg), ckView(X + Cg - 8, Y + Cg - 8, Zg), ckView(X + 8, Y + Cg - 8, Zg)];
+      if (v.every(w => w.f < CK.near) || Math.hypot(X - p.x, Y - p.y) > R0) continue;
+      ckFace(v, ['#3e424a', '#4e525a', '#6c7078', '#7a7e86', '#585c64'][(h * 7.3 | 0) % 5]);
+      if (h < 0.05) {   // torre
+        const th = 25 + hash(cx, cy) * 60, a = X + Cg / 2 - 15, b2 = Y + Cg / 2 - 15;
+        const top = [ckView(a, b2, Zg + th), ckView(a + 30, b2, Zg + th), ckView(a + 30, b2 + 30, Zg + th), ckView(a, b2 + 30, Zg + th)];
+        for (const [i, j] of [[0, 1], [1, 2], [2, 3], [3, 0]]) { const s1 = [[a, b2], [a + 30, b2], [a + 30, b2 + 30], [a, b2 + 30]]; ckFace([ckView(s1[i][0], s1[i][1], Zg), ckView(s1[j][0], s1[j][1], Zg), top[j], top[i]], i % 2 ? '#3a3e46' : '#50545c'); }
+        ckFace(top, '#7a7e86'); const lq = ckPt(a + 15, b2 + 15, Zg + th + 4); if (lq && (G.t * 2 + cx) % 2 < 1) { ctx.fillStyle = '#ff5040'; ctx.fillRect(lq.x | 0, lq.y | 0, 2, 2); }
+      }
+    }
+    // retícula de paneles
+    ctx.strokeStyle = 'rgba(24,26,32,0.9)'; ctx.lineWidth = 1;
+    const seg = (ax, ay, bx, by) => { let A = ckView(ax, ay, Zg), Bv = ckView(bx, by, Zg); if (A.f < CK.near && Bv.f < CK.near) return; if (A.f < CK.near) { const t = (CK.near - A.f) / (Bv.f - A.f); A = { f: CK.near, l: A.l + (Bv.l - A.l) * t, u: A.u + (Bv.u - A.u) * t }; } if (Bv.f < CK.near) { const t = (CK.near - Bv.f) / (A.f - Bv.f); Bv = { f: CK.near, l: Bv.l + (A.l - Bv.l) * t, u: Bv.u + (A.u - Bv.u) * t }; } const q1 = ckProj(A), q2 = ckProj(Bv); ctx.beginPath(); ctx.moveTo(q1.x, q1.y); ctx.lineTo(q2.x, q2.y); ctx.stroke(); };
+    for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy < y1; cy++) { const Y = cy * Cg; if (sc.trench && Y < TRENCH_W && Y + Cg > -TRENCH_W) continue; seg(cx * Cg, Y, cx * Cg, Y + Cg); }
+    for (let cy = y0; cy <= y1; cy++) { const Y = cy * Cg; if (sc.trench && Math.abs(Y) < TRENCH_W) continue; seg(x0 * Cg, Y, x1 * Cg, Y); }
+    // la zanja: fondo y paredes
+    if (sc.trench && Math.abs(p.y) < R0) {
+      const L0 = p.x - R0, L1 = p.x + R0, Zb = Zg - TRENCH_D, N = 8;
+      for (let k = 0; k < N; k++) {
+        const xa = L0 + (L1 - L0) * k / N, xb = L0 + (L1 - L0) * (k + 1) / N;
+        ckFace([ckView(xa, -TRENCH_W, Zb), ckView(xb, -TRENCH_W, Zb), ckView(xb, TRENCH_W, Zb), ckView(xa, TRENCH_W, Zb)], '#16181c');
+        for (const sy of [-1, 1]) { if (p.y * sy > TRENCH_W) continue; ckFace([ckView(xa, sy * TRENCH_W, Zb), ckView(xb, sy * TRENCH_W, Zb), ckView(xb, sy * TRENCH_W, Zg), ckView(xa, sy * TRENCH_W, Zg)], sy < 0 ? '#3a3d44' : '#2c2e34', 'rgba(20,20,24,0.6)'); }
+      }
+      // luces y tuberías en las paredes
+      for (let k = Math.floor(L0 / 90); k < L1 / 90; k++) for (const sy of [-1, 1]) { const q = ckPt(k * 90, sy * (TRENCH_W - 1), Zg - 30 - hash(k, sy) * 50); if (q && q.f < 1400) { ctx.fillStyle = hash(k * 3, sy) < 0.3 ? '#ffd080' : '#6a6e78'; ctx.fillRect(q.x | 0, q.y | 0, Math.max(1, q.s * 4) | 0, Math.max(1, q.s * 2) | 0); } }
+    }
+  } else if (sc.ground === 'snow') {
+    // ventisqueros, sombras y rocas que asoman
+    const Cg = 200, R0 = 1800;
+    for (let cy = Math.floor((p.y - R0) / Cg); cy <= Math.floor((p.y + R0) / Cg); cy++) for (let cx = Math.floor((p.x - R0) / Cg); cx <= Math.floor((p.x + R0) / Cg); cx++) {
+      const h = hash(cx * 5 + 1, cy * 9 + 2); if (h > 0.55) continue;
+      const X = cx * Cg + hash(cx, cy + 1) * Cg, Y = cy * Cg + hash(cx + 1, cy) * Cg, q = ckPt(X, Y, Zg); if (!q || q.f > R0 || q.x < -80 || q.x > W + 80) continue;
+      const fl = clamp((CAM.z - Zg) / Math.max(q.f, 1), 0.08, 1), rr = (h < 0.08 ? 14 : 30 + h * 60) * q.s, a = clamp(1 - q.f / R0, 0, 1);
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(CKr); ctx.globalAlpha = a * 0.8; ctx.fillStyle = h < 0.08 ? '#3a4250' : h < 0.35 ? '#8a9cb2' : '#ffffff';
+      ctx.beginPath(); ctx.ellipse(0, 0, Math.max(1, rr), Math.max(0.5, rr * fl), 0, 0, 6.283); ctx.fill(); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  } else if (sc.ground === 'clouds') {
+    // mar de nubes y bancos de nubes a distintas alturas (se atraviesan)
+    const Cg = 260, R0 = 2600;
+    ctx.globalAlpha = 1;
+    for (let cy = Math.floor((p.y - R0) / Cg); cy <= Math.floor((p.y + R0) / Cg); cy++) for (let cx = Math.floor((p.x - R0) / Cg); cx <= Math.floor((p.x + R0) / Cg); cx++) {
+      const h = hash(cx * 3 + 7, cy * 5 + 1); if (h > 0.6) continue;
+      const X = cx * Cg + hash(cx, cy + 2) * Cg, Y = cy * Cg + hash(cx + 2, cy) * Cg, q = ckPt(X, Y, Zg + h * 40); if (!q || q.f > R0 || q.x < -300 || q.x > W + 300) continue;
+      const rr = (120 + h * 260) * q.s, a = clamp(1 - q.f / R0, 0, 1) * 0.35;
+      glow(h < 0.25 ? CLOUD_D : CLOUD_L, q.x, q.y, Math.min(rr, W), a);
+    }
+    const Cb = 700, Rb = 3400;
+    for (let cy = Math.floor((p.y - Rb) / Cb); cy <= Math.floor((p.y + Rb) / Cb); cy++) for (let cx = Math.floor((p.x - Rb) / Cb); cx <= Math.floor((p.x + Rb) / Cb); cx++) {
+      const h = hash(cx * 13 + 2, cy * 17 + 9); if (h > 0.3) continue;
+      const z = (hash(cx + 9, cy + 4) - 0.5) * 2 * (ZMAX - 60), X = cx * Cb + hash(cx + 5, cy) * Cb, Y = cy * Cb + hash(cx, cy + 5) * Cb, q = ckPt(X, Y, z); if (!q || q.f > Rb) continue;
+      for (let k = 0; k < 4; k++) { const qq = ckPt(X + (hash(cx + k, cy) - 0.5) * 300, Y + (hash(cx, cy + k) - 0.5) * 300, z + (hash(cx + k, cy + k) - 0.5) * 60); if (!qq) continue; glow(CLOUD_L, qq.x, qq.y, Math.min((160 + h * 300) * qq.s, W * 1.5), clamp(1 - qq.f / Rb, 0, 1) * (qq.f < 200 ? qq.f / 200 : 1) * 0.3); }
+    }
+  }
+}
+const CLOUD_L = radial('250,206,166', 0.45), CLOUD_D = radial('196,112,80', 0.45);
+
 // ---------- fondo ----------
 function ckBackground() {
-  ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
-  for (const b of ckBodies) { const q = ckSky(b.a, b.e); if (!q) continue; const r = Math.round(b.r); if (q.x < -r * 2 || q.x > W + r * 2 || q.y < -r * 2 || q.y > H + r * 2) continue; ctx.drawImage(planetSprite(b.seed, r), Math.round(q.x - r - 2), Math.round(q.y - r - 2)); }
-  ctx.globalCompositeOperation = 'lighter';
-  const nb = ckSky(1.1, 0.15); if (nb) glow(GL.p, nb.x, nb.y, H * 0.9, 0.08);
-  const nb2 = ckSky(3.9, -0.2); if (nb2) glow(GL.b, nb2.x, nb2.y, H * 0.7, 0.07);
-  ctx.globalCompositeOperation = 'source-over';
-  for (const s of ckStars) { const q = ckSky(s.a, s.e); if (!q || q.x < 0 || q.y < 0 || q.x > W || q.y > H) continue; ctx.globalAlpha = 0.35 + s.b * 0.65; ctx.fillStyle = s.b > 0.9 ? '#ffffff' : '#9aa0c0'; ctx.fillRect(q.x | 0, q.y | 0, 1, 1); }
-  ctx.globalAlpha = 1;
-  // polvo espacial cercano: da sensación de velocidad y de subir y bajar
-  const C = 120, p = CAM;
+  const sc = scene(), atmo = Array.isArray(sc.sky);
+  if (atmo) ckSkyFill(sc.sky);
+  else {
+    ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    const nk = sc.neb == null ? 1 : sc.neb;
+    const nb = ckSky(1.1, 0.15); if (nb) glow(GL.p, nb.x, nb.y, H * 0.9, 0.08 * nk);
+    const nb2 = ckSky(3.9, -0.2); if (nb2) glow(GL.b, nb2.x, nb2.y, H * 0.7, 0.07 * nk);
+    ctx.globalCompositeOperation = 'source-over';
+    for (const s of ckStars) { const q = ckSky(s.a, s.e); if (!q || q.x < 0 || q.y < 0 || q.x > W || q.y > H) continue; ctx.globalAlpha = 0.35 + s.b * 0.65; ctx.fillStyle = s.b > 0.9 ? '#ffffff' : '#9aa0c0'; ctx.fillRect(q.x | 0, q.y | 0, 1, 1); }
+    ctx.globalAlpha = 1;
+  }
+  ckSun(sc.sun, atmo); ckSun(sc.sun2, atmo);
+  ckBodies2(sc);
+  if (sc.ground) { ckGroundFill(sc); ckGroundDetail(sc); }
+  // partículas cercanas: polvo en el espacio, nieve en Hoth, bruma en Bespin (sensación de velocidad)
+  const C = 120, p = CAM, snow = sc.ground === 'snow', col = snow ? '#ffffff' : sc.ground === 'clouds' ? '#fff0e0' : '#8a90a8';
   for (let cy = Math.floor((p.y - 600) / C); cy <= Math.floor((p.y + 600) / C); cy++) for (let cx = Math.floor((p.x - 600) / C); cx <= Math.floor((p.x + 600) / C); cx++) {
-    for (let k = 0; k < 2; k++) {
-      const z = Math.floor(p.z / 150 + k - 0.5) * 150 + hash(cx * 7 + k, cy * 3) * 150;
+    for (let k = 0; k < (snow ? 4 : 2); k++) {
+      const fall = snow ? G.t * 30 : 0, z = Math.floor((p.z + fall) / 150 + k - 0.5) * 150 + ((hash(cx * 7 + k, cy * 3) * 150) - fall % 150 + 150) % 150 - (snow ? 0 : 0);
       const q = ckPt(cx * C + hash(cx + 3, cy + k) * C, cy * C + hash(cx + k, cy + 5) * C, z);
       if (!q || q.f > 600 || q.x < 0 || q.x > W) continue;
-      ctx.globalAlpha = clamp(1 - q.f / 600, 0, 1) * 0.7; ctx.fillStyle = '#8a90a8'; const sz = q.f < 100 ? 2 : 1; ctx.fillRect(q.x | 0, q.y | 0, sz, sz);
+      ctx.globalAlpha = clamp(1 - q.f / 600, 0, 1) * 0.7; ctx.fillStyle = col; const sz = q.f < 100 ? 2 : 1; ctx.fillRect(q.x | 0, q.y | 0, sz, sz);
     }
   }
   ctx.globalAlpha = 1;
@@ -263,7 +428,7 @@ function ckHUD() {
   if (p.focus) text('ENFOCADO', mx, my + 14, '#ff4a3a', 1, 'center');
   // los disparos salen hacia aquí aunque la mira esté fuera del cono
   if (p.gunOut && p.gunDir) { const g = p.gunDir, q = ckPt(p.x + g.x * 600, p.y + g.y * 600, p.z + g.z * 600); if (q) { ctx.strokeStyle = 'rgba(127,230,255,0.7)'; ctx.strokeRect(Math.round(q.x) - 2.5, Math.round(q.y) - 2.5, 5, 5); } }
-  if (Math.abs(p.z) > ZMAX - 40) text(p.z > 0 ? 'TECHO DE COMBATE' : 'FONDO DE COMBATE', cx, cy + 40, (G.t * 4 | 0) % 2 ? '#ff4a3a' : '#ffd23a', 1, 'center');
+  if (p.z > ZMAX - 40 || p.z < Math.max(-ZMAX + 40, floorBase() + 60)) text(p.z > 0 ? 'TECHO DE COMBATE' : scene().solid ? 'SUELO' : scene().ground === 'clouds' ? 'MAR DE NUBES' : 'FONDO DE COMBATE', cx, cy + 40, (G.t * 4 | 0) % 2 ? '#ff4a3a' : '#ffd23a', 1, 'center');
 }
 
 function drawCockpit() {

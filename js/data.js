@@ -122,3 +122,28 @@ const DIFFS = [
   { name: 'NORMAL', aim: 0.08, react: 0.8, dmgIn: 1, dmgOut: 1, fire: 0.85, n: 1 },
   { name: 'DIFICIL', aim: 0.035, react: 1, dmgIn: 1.35, dmgOut: 1.15, fire: 1, n: 1.3 },
 ];
+
+// ---------- escenarios ----------
+// sky: 'space' (negro con estrellas) o colores de cielo; ground: suelo visible bajo la capa de combate
+// (solid: se puede chocar con él); bodies: astros a distancia infinita (rumbo, elevación y radio en radianes)
+const SCENES = [
+  { id: 'deep', name: 'ESPACIO PROFUNDO', desc: 'NEBULOSAS, ESTRELLAS LEJANAS Y ASTEROIDES DISPERSOS.', sky: 'space', neb: 1, rocks: 1, bodies: 'default' },
+  { id: 'yavin', name: 'YAVIN', desc: 'EN ORBITA DEL GIGANTE GASEOSO NARANJA, JUNTO A SU CUARTA LUNA, SELVATICA.', sky: 'space', neb: 0.4, rocks: 0.5,
+    sun: { a: 2.4, e: 0.35, col: '255,236,200' },
+    bodies: [{ type: 'gas', a: 0.5, e: -0.12, r: 0.62, pal: ['#c86a2a', '#e0a050', '#a0481e', '#f0c080', '#b85a24'], seed: 4 }, { type: 'forest', a: 1.35, e: 0.22, r: 0.07, seed: 9 }] },
+  { id: 'tatooine', name: 'TATOOINE', desc: 'SOBRE EL PLANETA DESERTICO, CON SUS DOS SOLES EN EL HORIZONTE.', sky: 'space', neb: 0.3, rocks: 0.6,
+    sun: { a: -0.42, e: 0.14, col: '255,240,190' }, sun2: { a: -0.3, e: 0.22, col: '255,200,140' },
+    bodies: [{ type: 'desert', a: 0.2, e: -0.75, r: 0.72, seed: 3 }, { type: 'moon', a: 1.9, e: 0.3, r: 0.035, seed: 5 }] },
+  { id: 'hoth', name: 'SISTEMA HOTH', desc: 'JUNTO AL PLANETA HELADO, EN UN CAMPO DE ASTEROIDES MUY DENSO.', sky: 'space', neb: 0.5, rocks: 2.4,
+    sun: { a: 5.2, e: 0.25, col: '220,235,255' },
+    bodies: [{ type: 'ice', a: -0.55, e: -0.22, r: 0.42, seed: 7 }, { type: 'moon', a: 2.2, e: 0.12, r: 0.05, seed: 2 }] },
+  { id: 'endor', name: 'ENDOR', desc: 'ANTE LA LUNA FORESTAL Y LA SEGUNDA ESTRELLA DE LA MUERTE, A MEDIO CONSTRUIR.', sky: 'space', neb: 0.4, rocks: 0.4,
+    sun: { a: 4.4, e: 0.3, col: '255,245,225' },
+    bodies: [{ type: 'gas', a: 2.7, e: 0.25, r: 0.3, pal: ['#6a88b0', '#90a8c8', '#5a7090', '#b0c4dc', '#7890b0'], seed: 11 }, { type: 'forest', a: -0.45, e: -0.38, r: 0.48, seed: 6 }, { type: 'ds2', a: 0.38, e: 0.2, r: 0.11, seed: 1 }] },
+  { id: 'deathstar', name: 'ESTRELLA DE LA MUERTE', desc: 'A RAS DE LA SUPERFICIE DE LA ESTACION: PANELES, TORRES Y LA ZANJA (VUELA DENTRO).', sky: 'space', neb: 0.3, rocks: 0,
+    ground: 'ds', solid: true, trench: true, floor: -220, sun: { a: 1.2, e: 0.4, col: '255,250,235' }, bodies: [{ type: 'gas', a: 3.4, e: 0.3, r: 0.16, pal: ['#c86a2a', '#e0a050', '#a0481e', '#f0c080', '#b85a24'], seed: 4 }] },
+  { id: 'bespin', name: 'BESPIN (ATMOSFERA)', desc: 'ENTRE LAS NUBES DEL GIGANTE GASEOSO, SOBRE UN MAR DE NUBES SIN FONDO.', sky: ['#7a3428', '#b85c40', '#d88a5c'], rocks: 0,
+    ground: 'clouds', floor: -260, sun: { a: 0.8, e: 0.25, col: '255,240,210' }, bodies: [{ type: 'moon', a: 2.5, e: 0.45, r: 0.05, seed: 8 }] },
+  { id: 'hothsur', name: 'HOTH (SUPERFICIE)', desc: 'A RAS DE LAS LLANURAS HELADAS, BAJO UN CIELO BLANCO Y CON NIEVE.', sky: ['#3a5a84', '#6a8cb0', '#9ab2cc'], rocks: 0,
+    ground: 'snow', solid: true, floor: -200, sun: { a: 5.0, e: 0.18, col: '255,255,240' }, bodies: [] },
+];

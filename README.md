@@ -44,6 +44,24 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 
 **Los láseres derriban torpedos y bombas enemigos**: útil para defender la estación o el convoy.
 
+## Escenarios
+
+En el hangar eliges el escenario (fila ESCENARIO), en cualquier modo; se recuerda entre partidas. Los astros quedan delante de ti al despegar.
+
+| Escenario | Qué hay |
+|-----------|---------|
+| ESPACIO PROFUNDO | Nebulosas, estrellas lejanas y asteroides dispersos |
+| YAVIN | El gigante gaseoso naranja, a la izquierda, y su luna selvática |
+| TATOOINE | El planeta desértico por debajo y sus dos soles en el horizonte |
+| SISTEMA HOTH | El planeta helado y un campo de asteroides muy denso |
+| ENDOR | La luna forestal, su gigante gaseoso y la segunda Estrella de la Muerte a medio construir |
+| ESTRELLA DE LA MUERTE | A ras de la superficie de la estación: paneles, torres con luces y **la zanja**, por la que se puede volar (sus paredes y el suelo son sólidos) |
+| BESPIN (ATMÓSFERA) | Cielo anaranjado, un mar de nubes sin fondo y bancos de nubes que se atraviesan |
+| HOTH (SUPERFICIE) | Llanuras heladas con ventisqueros y rocas, cielo blanco y nieve cayendo |
+
+- En los escenarios con superficie (Estrella de la Muerte, Hoth), el suelo está unos 200 m por debajo de la zona de combate; si lo rozas te dañas y rebotas. El HUD avisa con *SUELO* y el altímetro del panel marca la zona en rojo. La IA no baja de ahí.
+- En la atmósfera no hay asteroides; en Hoth hay muchos más. Las misiones funcionan en todos los escenarios.
+
 ## Panel de mando
 
 Un salpicadero metálico en la parte inferior, con pantallas empotradas (marco biselado, cristal con líneas de barrido); arriba solo quedan los mensajes de radio y los avisos.
@@ -159,6 +177,7 @@ Parámetros de URL para arrancar directamente (útiles con un navegador sin inte
 index.html?demo=squad&fac=imp&ship=1          # modo (train, duel, squad, mission), bando y nave (0-3)
 index.html?demo=mission&mission=2&diff=2      # misión (0-4) y dificultad (0-2)
 index.html?demo=duel&rival=3                  # rival del duelo (0-3)
+index.html?demo=squad&scene=deathstar         # escenario (deep, yavin, tatooine, hoth, endor, deathstar, bespin, hothsur)
 index.html?demo=squad&auto=1&warp=3600        # el jugador vuela con la IA y se simulan 60 s
 index.html?demo=squad&auto=1&god=1&warp=6000&dump=600   # invulnerable; vuelca el estado en la página
 index.html?screen=hangar&mode=mission

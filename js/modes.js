@@ -42,6 +42,7 @@ function startGame() {
   G.state = 'play'; G.mode = mode(); G.result = null;
   const M = MODES_IMPL[G.mode]; G.impl = M; M.setup();
   G.cam.x = player.x; G.cam.y = player.y;
+  G.skyA = player.a;   // los astros del escenario quedan delante al despegar
   SFX.hyper();
 }
 

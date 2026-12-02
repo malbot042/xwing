@@ -58,7 +58,7 @@ function hgRows() {
   const r = ['fac', 'ship'];
   if (G.modeI === 1) r.push('rival');
   if (G.modeI === 3) r.push('mission');
-  r.push('diff', 'go'); return r;
+  r.push('scene', 'diff', 'go'); return r;
 }
 function hgChange(row, d) {
   if (row === 'fac') { G.fac = G.fac === 'reb' ? 'imp' : 'reb'; }
@@ -66,6 +66,7 @@ function hgChange(row, d) {
   else if (row === 'rival') G.rivalI = (G.rivalI + d + 4) % 4;
   else if (row === 'mission') G.missionI = (G.missionI + d + MISSIONS.length) % MISSIONS.length;
   else if (row === 'diff') G.diffI = clamp(G.diffI + d, 0, 2);
+  else if (row === 'scene') G.sceneI = (G.sceneI + d + SCENES.length) % SCENES.length;
   else return;
   SFX.sw(); savePrefs();
 }
@@ -90,6 +91,7 @@ function drawHangar() {
     ship: ['NAVE', ship.name + ' · ' + ship.role],
     rival: ['RIVAL', SHIPS[rivalShipId()].name],
     mission: ['MISION', (G.missionI + 1) + '. ' + MISSIONS[G.missionI].name + (DONE[G.fac + ':' + MISSIONS[G.missionI].id] ? ' *' : '')],
+    scene: ['ESCENARIO', scene().name],
     diff: ['DIFICULTAD', DIFFS[G.diffI].name],
     go: ['', '» DESPEGAR «'],
   };
@@ -126,7 +128,8 @@ function drawHangar() {
     if (G.modeI === 0) text('DIANAS FIJAS Y MOVILES, CIRCUITO DE 10 ANILLOS CON RECORD Y TORPEDOS INFINITOS.', 16, y, '#8a9ab0');
     else text('TU ESCUADRA LLEVA LAS OTRAS NAVES DE TU BANDO; EL ENEMIGO, LAS CUATRO DEL SUYO.', 16, y, '#8a9ab0');
   }
-  text('FLECHAS O WASD: ELEGIR Y CAMBIAR · ENTER DESPEGAR · ESC MENU', W / 2, 252, '#5a6a80', 1, 'center');
+  text('ESCENARIO: ' + scene().name, 16, 236, '#7fd0ff'); text(trunc(scene().desc, Math.floor((W - 32) / 4)), 16, 245, '#8a9ab0');
+  text('FLECHAS O WASD: ELEGIR Y CAMBIAR · ENTER DESPEGAR · ESC MENU', W / 2, 256, '#5a6a80', 1, 'center');
 }
 
 // ---------- pausa ----------

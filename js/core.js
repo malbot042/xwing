@@ -218,6 +218,8 @@ function buildOverlay(cw, ch, s) {
 }
 function regenNoise() { const id = nctx.createImageData(128, 128), d = id.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255 | 0; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } nctx.putImageData(id, 0, 0); }
 let crtT = 0, crtFrame = 0;
+// intensidad del resplandor del CRT: con cielos claros (atmósfera) lo satura todo a blanco
+let bloomK = 1;
 function post() {
   crtFrame++;
   const cw = scr.width, ch = scr.height, crt = OPTS.crt / 10;
@@ -228,7 +230,7 @@ function post() {
     const o = Math.max(1, Math.round(SC * 0.3 * crt));
     dctx.drawImage(chR, o, 0, cw, ch); dctx.drawImage(chG, 0, 0, cw, ch); dctx.drawImage(chB, -o, 0, cw, ch);
     bctx.globalCompositeOperation = 'copy'; if (FILTER_OK) bctx.filter = 'brightness(0.8) contrast(2) blur(2px)'; bctx.drawImage(game, 0, 0, W / 2, H / 2); if (FILTER_OK) bctx.filter = 'none';
-    dctx.imageSmoothingEnabled = true; dctx.globalAlpha = (FILTER_OK ? 0.6 : 0.12) * crt; dctx.drawImage(bloomC, 0, 0, cw, ch);
+    dctx.imageSmoothingEnabled = true; dctx.globalAlpha = (FILTER_OK ? 0.6 : 0.12) * crt * bloomK; dctx.drawImage(bloomC, 0, 0, cw, ch);
     dctx.globalAlpha = 1; dctx.globalCompositeOperation = 'source-over';
     dctx.globalAlpha = crt; dctx.drawImage(overlay, 0, 0); dctx.globalAlpha = 1;
     if ((crtFrame & 1) === 0) regenNoise();

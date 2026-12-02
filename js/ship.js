@@ -86,7 +86,7 @@ function shipPhysics(s, dt) {
     if (Math.cos(s.pitch) < 0) { s.a = wrap(s.a + Math.PI); s.pitch = Math.PI - s.pitch; s.pv = -(s.pv || 0); }
     s.pitch = wrap(s.pitch);
     let wp = I.pitch != null ? I.pitch * 0.7 : clamp(((I.tz != null ? I.tz : s.z) - s.z) / 220, -1, 1) * 0.55;
-    wp = clamp(wp, (-ZMAX - s.z) / 140, (ZMAX - s.z) / 140);
+    wp = clamp(wp, (Math.max(-ZMAX, floorBase() + 80) - s.z) / 140, (ZMAX - s.z) / 140);
     // el cabeceo sigue a la palanca con inercia (entra y sale suave)
     const pk = s.ai ? 0.65 : 1;   // la IA cabecea más despacio
     s.pv = approach(s.pv || 0, clamp((clamp(wp, -0.8, 0.8) - s.pitch) * 3, -1.4 * pk, 1.4 * pk), 4 * pk * dt);
@@ -124,7 +124,21 @@ function shipPhysics(s, dt) {
   const ca = Math.cos(s.a), sa = Math.sin(s.a);
   const hv = s.v * Math.cos(s.pitch); s.vz = s.v * Math.sin(s.pitch); s.z += s.vz * dt;
   // techo y fondo de la capa de combate (con margen para acabar un rizo)
-  if (Math.abs(s.z) > ZMAX + 90) s.z = Math.sign(s.z) * (ZMAX + 90);
+  if (s.z > ZMAX + 90) s.z = ZMAX + 90;
+  const fl = floorAt(s.x, s.y);
+  if (s.z < fl) {
+    s.z = fl;
+    // suelo sólido (Hoth, Estrella de la Muerte): rozarlo daña y la nave rebota hacia arriba
+    if (scene().solid && s.vz < -25 && !drone) {
+      damage(s, -s.vz * 0.12, s.x, s.y, null); spark(s.x, s.y, scene().ground === 'snow' ? '#ffffff' : '#ffd080', 10, 140, s.z);
+      if (s === player) { SFX.small(0.8); G.shake = Math.max(G.shake, 4); }
+      s.pitch = Math.max(s.pitch, 0.25); s.pv = Math.max(s.pv || 0, 0.6);
+    }
+  }
+  // dentro de la zanja: las paredes también son sólidas
+  if (scene().trench && s.z < floorBase() && Math.abs(s.y) > TRENCH_W - t.r) {
+    const sy = Math.sign(s.y) || 1; s.y = sy * (TRENCH_W - t.r); if (s.vy * sy > 0) { if (Math.abs(s.vy) > 40 && !drone) { damage(s, Math.abs(s.vy) * 0.08, s.x, s.y + sy * t.r, null); spark(s.x, s.y + sy * t.r, '#ffd080', 8, 120, s.z); if (s === player) SFX.small(0.7); } s.vy *= -0.3; }
+  }
   const dvx = ca * hv - sa * lat, dvy = sa * hv + ca * lat, grip = Math.min(1, (boosting ? 2.4 : 3.4) * dt);   // agarre bajo: derrapa un poco en las curvas
   s.vx += (dvx - s.vx) * grip; s.vy += (dvy - s.vy) * grip;
   s.x += s.vx * dt; s.y += s.vy * dt;

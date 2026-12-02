@@ -29,10 +29,12 @@ function drawCursor() {
 }
 function render() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
+  if (G.state !== 'play' && G.state !== 'pause' && G.state !== 'result') bloomK = 1;
   if (G.state === 'menu') { drawTitleBG(); ui(drawMenu); drawCursor(); }
   else if (G.state === 'hangar') { drawTitleBG(); ui(drawHangar); drawCursor(); }
   else {
     const cx = G.cam.x, cy = G.cam.y;
+    bloomK = Array.isArray(scene().sky) ? 0.15 : 1;
     const sh = G.shake; ctx.save(); ctx.translate(rand(-sh, sh) * 0.4, rand(-sh, sh) * 0.4); drawCockpit(); ctx.restore(); drawHUD();
     G.cam.x = cx; G.cam.y = cy;
     if (G.state === 'pause') { ui(drawPause); drawCursor(); }
@@ -55,6 +57,7 @@ function frame(now) {
   if (q.has('rival')) G.rivalI = +q.get('rival') % 4;
   if (q.has('mission')) G.missionI = clamp(+q.get('mission'), 0, MISSIONS.length - 1);
   if (q.has('diff')) G.diffI = clamp(+q.get('diff'), 0, 2);
+  if (q.has('scene')) G.sceneI = Math.max(0, SCENES.findIndex(s => s.id === q.get('scene')));
   const scr = q.get('screen'); if (scr === 'hangar') { const i = MODES.findIndex(m => m.id === q.get('mode')); if (i >= 0) G.modeI = i; G.state = 'hangar'; return; }
   const i = MODES.findIndex(m => m.id === q.get('demo')); if (i < 0) return;
   G.modeI = i; startGame();
