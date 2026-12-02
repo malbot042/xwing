@@ -1,0 +1,118 @@
+# XWING · combate espacial cenital
+
+## ▶ [Jugar ahora: https://malbot042.github.io/xwing/](https://malbot042.github.io/xwing/)
+
+Shooter espacial 2D con vista cenital, con la misma pantalla CRT plana y fuente pixel que [XENO MARINE](../alien) y [STEEL HORIZON 2D](../mechwarrior-2d). Pilotas cazas y bombarderos de la **Alianza** o del **Imperio** en un espacio infinito. **WASD vuela, el ratón apunta, el botón izquierdo dispara el láser y el derecho, torpedos.**
+
+HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el navegador (funciona también desde `file://`).
+
+## Flujo
+
+**Menú → hangar → combate.** En el menú eliges modo (↑↓ + Enter, 1 a 4 o clic). En el hangar eliges bando, nave, rival o misión y dificultad, y despegas con Enter. Al terminar, Enter vuelve al hangar y R repite. Las preferencias y los récords se guardan en el navegador.
+
+| Modo | Descripción |
+|------|-------------|
+| **[1] ENTRENAMIENTO** | Dianas fijas y móviles (T para nuevas, O para armarlas), circuito de 10 anillos con récord (G lo reinicia), torpedos que se recargan y sin muerte. |
+| **[2] DUELO 1 VS 1** | Tu caza contra un as enemigo (eliges cuál) al mejor de tres rondas. El as tiene un 15 % más de casco; en difícil apunta como un as. |
+| **[3] BATALLA 5 VS 5** | Tu escuadrón (las otras naves de tu bando) contra las cuatro naves del bando contrario más una. Si caes, Enter para pilotar a un compañero vivo. |
+| **[4] MISIONES** | Cinco misiones, con textos y objetivos según tu bando. |
+
+## Controles
+
+| Entrada | Acción |
+|---------|--------|
+| W / S | Empuje adelante / frenar y marcha atrás |
+| A / D | Deslizamiento lateral |
+| Ratón | El morro gira hacia la mira a la velocidad de maniobra de la nave. El punto azul delante de la nave marca hacia dónde disparan los cañones ahora mismo |
+| Clic izquierdo / J | Láser (gasta energía, se recarga sola) |
+| Clic derecho / F | Torpedo, misil o bomba. Con el blanco **blocado** persigue al blanco; sin blocaje sale recto |
+| Mayús / Espacio | Turbo: más velocidad y aceleración, menos maniobra; gasta energía |
+| R | Fijar el enemigo más cercano a la mira |
+| Q / Tab | Siguiente enemigo por distancia |
+| E | Fijar a quien te está atacando |
+| 1 · 2 · 3 | Órdenes a la escuadra: atacar mi blanco · cubrirme · libre acción |
+| Z / rueda | Zoom (cerca, normal, lejos, muy lejos) |
+| N · C · M | Minimapa · efecto CRT · sonido |
+| P / Esc | Pausa (continuar, reiniciar, hangar, menú) |
+
+**Mando:** stick izquierdo empuje y lateral, stick derecho apunta, RT láser, LT/RB torpedo, A turbo, X fijar blanco, Y siguiente, Start pausa.
+
+**Blocaje:** el blanco ha de estar a menos de 1700 m y dentro de un cono delante del morro durante casi un segundo (el arco amarillo se completa y la mira pasa a rojo: *BLOCADO*). Contra naves grandes, los torpedos van solos al **generador de escudo** vivo más cercano. El rombo amarillo es el **punto de anticipación**: dispara ahí para acertar a un caza en movimiento.
+
+**Los láseres derriban torpedos y bombas enemigos**: útil para defender la estación o el convoy.
+
+## Naves
+
+| Alianza | Rol | Casco | Escudo | Secundaria |
+|---------|-----|-------|--------|-----------|
+| X-WING | caza polivalente, 4 cañones | 100 | 50 | 6 torpedos de protones |
+| A-WING | interceptor, el más rápido | 75 | 35 | 12 misiles de conmoción |
+| Y-WING | cazabombardero lento; artillero de cola automático | 150 | 55 | 10 torpedos |
+| B-WING | caza de asalto, 3 cañones a la vez | 170 | 80 | 12 torpedos |
+
+| Imperio | Rol | Casco | Escudo | Secundaria |
+|---------|-----|-------|--------|-----------|
+| TIE/LN | caza de línea, ágil | 110 | — | 4 misiles |
+| TIE INTERCEPTOR | 4 cañones, el más rápido | 115 | — | 6 misiles |
+| TIE BOMBER | bombardero | 210 | — | 8 bombas de protones |
+| TIE ADVANCED | caza de élite | 130 | 50 | 8 misiles |
+
+- Los escudos absorben el daño primero y se regeneran 3 s después del último impacto.
+- Las naves imperiales no tienen escudos (salvo el TIE Advanced), pero sus láseres pegan más fuerte.
+- Los torpedos y las bombas hacen mucho más daño a las naves grandes que a los cazas.
+
+## Misiones
+
+| Misión | Objetivo |
+|--------|----------|
+| PATRULLA | Elimina tres oleadas de cazas. Llegan refuerzos entre oleadas. |
+| ESCOLTA | Tres transportes viajan al punto de salto; al menos dos deben llegar. Los bombarderos van a por ellos. |
+| ASALTO | Alianza: un **destructor estelar** con dos cúpulas generadoras en la torre. Imperio: una **fragata** (generador en el mástil) y su **corbeta**. Mientras quede un generador, el casco solo recibe el 10 % del daño. La nave lanza cazas. |
+| DEFENSA | Resiste 3 minutos: oleadas de bombarderos contra tu estación. |
+| RECUPERACIÓN | Recoge cinco contenedores en un campo de asteroides y vuelve al punto de salto. Interceptores te cazan. |
+
+Las misiones completadas se marcan con `*` en el hangar, con tu mejor tiempo.
+
+## Espacio infinito
+
+- El espacio se genera por celdas a medida que vuelas: campos de asteroides según un ruido, nebulosas y planetas lejanos con parallax y tres capas de estrellas.
+- Los asteroides grandes se parten en fragmentos al destruirlos y chocar con ellos daña la nave.
+- **Radar** (abajo, en el centro): el morro siempre hacia arriba, 2200 m de alcance. Rojo enemigos, azul aliados, cuadros grandes naves capitales, blanco torpedos, gris asteroides y amarillo parpadeante tu blanco.
+- **Minimapa** (arriba a la derecha, norte arriba): 14 km alrededor, con naves capitales a escala, objetivos y anillos.
+- Flechas en el borde de la pantalla hacia el blanco y los objetivos, con la distancia.
+
+## IA
+
+Los cazas persiguen con anticipación de tiro, hacen pasadas y se apartan al cruzarse, esquivan cuando reciben impactos, rodean asteroides y naves grandes, y usan misiles de vez en cuando. Los bombarderos van a por naves grandes. Tus compañeros vuelan en formación hasta que hay enemigos cerca y obedecen las órdenes 1, 2 y 3. Las torretas de las naves capitales disparan a los cazas a menos de 650 m.
+
+> Para que la dirección de GitHub Pages funcione, Pages debe estar activado en **Settings → Pages → Deploy from a branch → rama `main`, carpeta `/ (root)`**.
+
+## Estructura
+
+```
+index.html     arranque (scripts clásicos)
+js/core.js     utilidades, pantalla, fuente pixel, audio y música sintetizados, entrada, CRT
+js/data.js     cazas, armas secundarias, naves capitales, modos, misiones, dificultad
+js/world.js    estado global, asteroides por celdas, partículas y efectos
+js/ship.js     vuelo, láseres, torpedos, blocaje, daño, naves capitales y torretas, colisiones
+js/ai.js       IA de cazas y bombarderos
+js/modes.js    control del jugador, entrenamiento, duelo, 5 vs 5 y misiones
+js/render.js   fondo, sprites de las naves, HUD, radar y minimapa
+js/ui.js       menú, hangar, pausa y resultado
+js/main.js     bucle principal y arranque directo para pruebas
+```
+
+## Pruebas
+
+Parámetros de URL para arrancar directamente (útiles con un navegador sin interfaz):
+
+```
+index.html?demo=squad&fac=imp&ship=1          # modo (train, duel, squad, mission), bando y nave (0-3)
+index.html?demo=mission&mission=2&diff=2      # misión (0-4) y dificultad (0-2)
+index.html?demo=duel&rival=3                  # rival del duelo (0-3)
+index.html?demo=squad&auto=1&warp=3600        # el jugador vuela con la IA y se simulan 60 s
+index.html?demo=squad&auto=1&god=1&warp=6000&dump=600   # invulnerable; vuelca el estado en la página
+index.html?screen=hangar&mode=mission
+```
+
+Proyecto de aficionado sin relación con los titulares de la saga.

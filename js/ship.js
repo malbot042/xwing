@@ -1,0 +1,308 @@
+'use strict';
+// =====================================================================
+//  Naves: cazas y naves capitales, vuelo, armas, proyectiles y daño
+// =====================================================================
+
+const L2W = (o, lx, ly) => { const c = Math.cos(o.a), s = Math.sin(o.a); return { x: o.x + c * lx - s * ly, y: o.y + s * lx + c * ly }; };
+const W2L = (o, x, y) => { const c = Math.cos(o.a), s = Math.sin(o.a), dx = x - o.x, dy = y - o.y; return { x: c * dx + s * dy, y: -s * dx + c * dy }; };
+let SID = 1;
+
+function spawnShip(id, side, x, y, a = 0, o = {}) {
+  const t = SHIPS[id];
+  const s = {
+    kind: 'ship', sid: SID++, t, id, side, fac: t.fac, x, y, vx: Math.cos(a) * t.spd * 0.4, vy: Math.sin(a) * t.spd * 0.4, a,
+    hull: t.hull, shield: t.shield, energy: 100, torps: t.nt, cd: rand(0, 0.3), tcd: 0, gi: 0, turretCd: 0,
+    target: null, lock: 0, locked: false, hitT: -9, flash: 0, shFlash: 0, kills: 0, alive: true, th: 0, boost: false,
+    in: { aim: a, th: 0, st: 0, boost: false, fire: false, torp: false },
+    ai: o.ai === false ? null : { st: 'pursue', t: 0, rt: rand(0, 1), jink: 0, off: rand(-1, 1), order: o.order || 'free', role: o.role || 'fighter' },
+    name: o.name || t.name, ...o.extra,
+  };
+  if (o.hullMul) { s.hull *= o.hullMul; s.maxHull = s.hull; } else s.maxHull = t.hull;
+  ents.push(s); return s;
+}
+function spawnCap(id, side, fac, x, y, a = 0, o = {}) {
+  const c = CAPS[id];
+  const e = {
+    kind: 'cap', sid: SID++, c, id, side, fac, x, y, a, vx: 0, vy: 0, hull: c.hull * (o.hullMul || 1), alive: true, name: o.name || c.name,
+    turrets: c.turrets.map(([lx, ly]) => ({ lx, ly, hp: 140, max: 140, a: 0, cd: rand(0, 2), tgt: null, rt: 0 })),
+    gens: c.gens.map(([lx, ly]) => ({ lx, ly, hp: 420, max: 420 })),
+    R: Math.max(...c.poly.map(p => Math.hypot(p[0], p[1]))), flash: 0, shFlash: 0, dying: 0, speed: c.spd, route: null, launch: null, ...o.extra,
+  };
+  e.max = e.hull; ents.push(e); return e;
+}
+const genAlive = c => c.gens && c.gens.some(g => g.hp > 0);
+const isFoe = (a, b) => a.side !== b.side;
+// posición a la que apuntar (en naves grandes, el generador vivo más cercano)
+function aimPoint(t, from) {
+  if (t.kind !== 'cap') return t;
+  let best = null, bd = 1e9;
+  for (const g of t.gens) if (g.hp > 0) { const p = L2W(t, g.lx, g.ly), d = from ? Math.hypot(p.x - from.x, p.y - from.y) : 0; if (d < bd) { bd = d; best = p; } }
+  if (best) return best;
+  if (from) { const l = W2L(t, from.x, from.y), n = polyNearest(t.c.poly, l.x * 0.6, l.y * 0.6); return L2W(t, n.x * 0.85, n.y * 0.85); }
+  return t;
+}
+
+// ---------- vuelo ----------
+function shipPhysics(s, dt) {
+  const t = s.t, I = s.in;
+  const boosting = I.boost && s.energy > 4 && I.th > 0.1 && t.id !== 'drone';
+  s.boost = boosting;
+  s.a = turnTo(s.a, I.aim, t.turn * dt * (boosting ? 0.75 : 1));
+  const ca = Math.cos(s.a), sa = Math.sin(s.a), acc = t.acc * (boosting ? 1.7 : 1);
+  const th = I.th < 0 ? I.th * 0.75 : I.th, st = I.st * 0.6;
+  s.vx += (ca * th - sa * st) * acc * dt; s.vy += (sa * th + ca * st) * acc * dt;
+  // asistencia de vuelo: amortigua la deriva lateral y, sin empuje, la velocidad
+  let vf = s.vx * ca + s.vy * sa, vl = -s.vx * sa + s.vy * ca;
+  vl *= 1 - (I.st ? 0.4 : 1.7) * dt;
+  if (!I.th) vf *= 1 - 0.45 * dt;
+  vf = Math.max(vf, -t.spd * 0.45);
+  s.vx = ca * vf - sa * vl; s.vy = sa * vf + ca * vl;
+  const sp = Math.hypot(s.vx, s.vy), mx = t.spd * (boosting ? 1.55 : 1);
+  if (sp > mx) { const k = Math.max(mx / sp, 1 - 2.5 * dt); s.vx *= k; s.vy *= k; }
+  s.x += s.vx * dt; s.y += s.vy * dt;
+  s.th = approach(s.th, Math.max(0, I.th) + (boosting ? 0.6 : 0), dt * 4);
+  if (boosting) s.energy -= 26 * dt; else s.energy = Math.min(100, s.energy + 24 * dt);
+  if (t.shield && G.t - s.hitT > 3) s.shield = Math.min(t.shield, s.shield + t.shield * 0.08 * dt);
+  s.cd -= dt; s.tcd -= dt; s.flash = Math.max(0, s.flash - dt * 5); s.shFlash = Math.max(0, s.shFlash - dt * 4);
+  // estela del motor
+  if (s.th > 0.15 && G.frame % 2 === 0 && Math.abs(s.x - G.cam.x) < W && Math.abs(s.y - G.cam.y) < H) {
+    const b = L2W(s, -t.r * 0.9, rand(-2, 2)), c = s.fac === 'imp' ? '#9fc4ff' : '#ffb070';
+    part(b.x, b.y, s.vx * 0.3 - ca * 40, s.vy * 0.3 - sa * 40, 0.25 + s.th * 0.2, boosting ? '#ffffff' : c, 1, 3);
+  }
+  // humo con el casco dañado
+  if (s.hull < s.maxHull * 0.35 && Math.random() < 0.3) part(s.x, s.y, s.vx * 0.2 + rand(-15, 15), s.vy * 0.2 + rand(-15, 15), rand(0.4, 0.9), Math.random() < 0.3 ? '#ff8a3a' : '#4a4a56', 2, 1);
+}
+
+// ---------- armas ----------
+function fireLasers(s) {
+  const t = s.t, g = t.gun;
+  if (s.cd > 0 || s.energy < g.cost) return false;
+  s.cd = g.cd; s.energy -= g.cost;
+  const F = FAC[s.fac] || { laser: '#ff60ff', core: '#ffe0ff', gl: 'p' };
+  const ca = Math.cos(s.a), sa = Math.sin(s.a);
+  for (let k = 0; k < t.link; k++) {
+    const [lx, ly] = t.guns[s.gi % t.guns.length]; s.gi++;
+    const p = L2W(s, lx, ly);
+    shots.push({ x: p.x, y: p.y, px: p.x, py: p.y, vx: s.vx * 0.6 + ca * g.spd, vy: s.vy * 0.6 + sa * g.spd, life: g.life, dmg: g.dmg, side: s.side, owner: s, col: F.laser, core: F.core, len: 9, w: s.t.id === 'bwing' ? 2 : 1 });
+    addFx('glow', p.x, p.y, 7, 0.06, GL[F.gl]);
+  }
+  const v = vol(s.x, s.y) * (s === player ? 1 : 0.6); if (v > 0.05) (s.fac === 'imp' ? SFX.laserI : SFX.laserR)(v);
+  return true;
+}
+function fireTorp(s) {
+  const d = TORP[s.t.torp];
+  if (!d || s.tcd > 0) return false;
+  if (s.torps <= 0) { if (s === player && s.tcd > -0.5) { } return false; }
+  s.torps--; s.tcd = d.cd;
+  const side = (s.torps % 2) ? 1 : -1, p = L2W(s, 2, side * s.t.r * 0.5);
+  const tg = s.locked && s.target && s.target.alive ? s.target : null;
+  torps.push({ d, x: p.x, y: p.y, a: s.a, vx: s.vx + Math.cos(s.a) * 120, vy: s.vy + Math.sin(s.a) * 120, side: s.side, owner: s, target: tg, life: d.life, arm: 0.15 });
+  SFX.torp(vol(s.x, s.y)); return true;
+}
+// fijación de blanco para torpedos: el blanco ha de estar delante y a tiro
+function updateLock(s, dt) {
+  const t = s.target;
+  if (!t || !t.alive) { s.target = null; s.lock = 0; s.locked = false; return; }
+  const p = aimPoint(t, s), d = Math.hypot(p.x - s.x, p.y - s.y), off = Math.abs(wrap(Math.atan2(p.y - s.y, p.x - s.x) - s.a));
+  const ok = d < 1700 && off < 0.45 && s.torps > 0;
+  const was = s.locked;
+  s.lock = ok ? Math.min(1, s.lock + dt / 0.9) : Math.max(0, s.lock - dt * 1.5);
+  s.locked = s.lock >= 1;
+  if (s === player) { if (s.locked && !was) SFX.lock(); else if (ok && !s.locked && G.frame % 9 === 0) SFX.locking(); }
+}
+// artillero de cola del Y-WING
+function turretGunner(s, dt) {
+  s.turretCd -= dt; if (s.turretCd > 0) return;
+  let best = null, bd = 430;
+  for (const e of ents) if (e.kind === 'ship' && e.alive && isFoe(s, e)) { const d = dist(s, e); if (d < bd) { bd = d; best = e; } }
+  if (!best) { s.turretCd = 0.3; return; }
+  s.turretCd = 0.38;
+  const tt = bd / 700, a = Math.atan2(best.y + best.vy * tt - s.y, best.x + best.vx * tt - s.x) + rand(-0.08, 0.08), F = FAC[s.fac];
+  shots.push({ x: s.x, y: s.y, px: s.x, py: s.y, vx: s.vx * 0.5 + Math.cos(a) * 700, vy: s.vy * 0.5 + Math.sin(a) * 700, life: 0.7, dmg: 1.2, side: s.side, owner: s, col: '#7fd0ff', core: '#e0f4ff', len: 6, w: 1 });
+  if (s === player) SFX.laserR(0.35);
+}
+
+// ---------- daño ----------
+function damage(e, dmg, x, y, src, sub) {
+  if (!e.alive) return;
+  if (src && src.side === 0) dmg *= diff().dmgOut;
+  if (e.side === 0) dmg *= diff().dmgIn;
+  if (e.kind === 'ship') {
+    e.hitT = G.t; e.lastAtk = src && src.alive ? src : e.lastAtk;
+    if (e.ai && src && src.kind === 'ship' && Math.random() < 0.35) e.ai.threat = src;
+    if (e.shield > 0) {
+      const a = Math.min(e.shield, dmg); e.shield -= a; dmg -= a; e.shFlash = 1; e.shA = Math.atan2(y - e.y, x - e.x);
+      if (e === player) SFX.shield();
+    }
+    if (dmg > 0) {
+      e.hull -= dmg; e.flash = 1; spark(x, y, '#ffd080', 4);
+      if (e.god && e.hull < 1) e.hull = 1;
+      if (e === player) { SFX.hurt(); G.hurt = Math.min(1, G.hurt + dmg / 40); G.shake = Math.max(G.shake, 3); }
+    }
+    if (e.hull <= 0) killShip(e, src);
+  } else if (e.kind === 'cap') {
+    if (sub && sub.hp > 0) {
+      sub.hp -= dmg; e.flash = 0.6; spark(x, y, '#ffd080', 4);
+      if (sub.hp <= 0) { explode(x, y, sub.lx !== undefined && e.gens.includes(sub) ? 40 : 18, '#ffb050'); SFX.boom(vol(x, y) * 0.8); if (e.gens.includes(sub)) onGenDown(e, src); }
+      return;
+    }
+    if (genAlive(e)) { dmg *= 0.1; e.shFlash = 1; }
+    e.hull -= dmg; e.flash = 0.5; spark(x, y, '#ffd080', 3);
+    if (e.hull <= 0 && !e.dying) { e.dying = 2.6; e.hull = 0; if (src && src.side === 0) G.capKills = (G.capKills || 0) + 1; }
+  }
+}
+function killShip(s, src) {
+  if (!s.alive) return;
+  s.alive = false;
+  explode(s.x, s.y, s.t.r * 1.6, FAC[s.fac] ? FAC[s.fac].col : '#fff', true, s.vx * 0.5, s.vy * 0.5);
+  SFX.boom(vol(s.x, s.y));
+  const killer = src && src.kind === 'ship' ? src : s.lastAtk;
+  if (killer && killer.side !== s.side) { killer.kills++; if (killer === player) G.hitMark = 0.5; }
+  if (typeof onShipDown === 'function') onShipDown(s, killer);
+}
+
+// ---------- naves capitales ----------
+function updateCap(c, dt) {
+  c.flash = Math.max(0, c.flash - dt * 3); c.shFlash = Math.max(0, c.shFlash - dt * 2);
+  if (c.dying) {
+    c.dying -= dt;
+    if (Math.random() < dt * 14) { const p = c.c.poly[rint(0, c.c.poly.length - 1)], k = rand(0, 0.9), w = L2W(c, p[0] * k, p[1] * k); explode(w.x, w.y, rand(15, 40), '#ffb050'); if (Math.random() < 0.3) SFX.boom(vol(w.x, w.y) * 0.7); }
+    if (c.dying <= 0) {
+      c.alive = false; explode(c.x, c.y, Math.min(140, c.R * 0.45), '#ffffff'); addFx('ring', c.x, c.y, c.R * 2, 1.2, null, { col: 'rgba(200,230,255,' });
+      SFX.bigboom(vol(c.x, c.y) + 0.3); G.shake = 10;
+      if (typeof onCapDown === 'function') onCapDown(c);
+    }
+    return;
+  }
+  // ruta (transportes y convoyes) o deriva lenta hacia delante
+  if (c.route && c.route.length) {
+    const w = c.route[0], a = Math.atan2(w.y - c.y, w.x - c.x);
+    c.a = turnTo(c.a, a, 0.25 * dt);
+    if (Math.hypot(w.x - c.x, w.y - c.y) < 60) { c.route.shift(); if (!c.route.length && typeof onCapArrive === 'function') onCapArrive(c); }
+  }
+  c.vx = Math.cos(c.a) * c.speed; c.vy = Math.sin(c.a) * c.speed;
+  c.x += c.vx * dt; c.y += c.vy * dt;
+  // torretas
+  const F = FAC[c.fac] || FAC.reb;
+  for (const tu of c.turrets) {
+    if (tu.hp <= 0) continue;
+    const p = L2W(c, tu.lx, tu.ly);
+    tu.rt -= dt;
+    if (tu.rt <= 0) {
+      tu.rt = rand(0.4, 0.8); tu.tgt = null; let bd = 650;
+      for (const e of ents) if (e.kind === 'ship' && e.alive && isFoe(c, e) && !e.god) { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; tu.tgt = e; } }
+    }
+    const e = tu.tgt; if (!e || !e.alive) continue;
+    const d = Math.hypot(e.x - p.x, e.y - p.y), tt = d / 560;
+    tu.a = Math.atan2(e.y + e.vy * tt - p.y, e.x + e.vx * tt - p.x);
+    tu.cd -= dt;
+    if (tu.cd <= 0 && d < 650) {
+      tu.cd = rand(1.2, 2.0) / (c.side === 0 ? 1 : 0.6 + diff().fire * 0.5);
+      const a = tu.a + rand(-1, 1) * (0.05 + diff().aim * 0.6);
+      shots.push({ x: p.x, y: p.y, px: p.x, py: p.y, vx: Math.cos(a) * 560 + c.vx, vy: Math.sin(a) * 560 + c.vy, life: 1.3, dmg: 3, side: c.side, owner: c, col: F.laser, core: F.core, len: 13, w: 2 });
+      if (vol(p.x, p.y) > 0.2) SFX.turret(vol(p.x, p.y) * 0.5);
+    }
+  }
+}
+
+// ---------- proyectiles ----------
+function shotHits(sh, e) {
+  // devuelve [subsistema|null] si el disparo toca a la entidad
+  if (e.kind === 'ship') return segDist(e.x, e.y, sh.px, sh.py, sh.x, sh.y) < e.t.r * 0.9 ? [null] : null;
+  if (Math.hypot(sh.x - e.x, sh.y - e.y) > e.R + 20) return null;
+  for (const g of e.gens) if (g.hp > 0) { const p = L2W(e, g.lx, g.ly); if (segDist(p.x, p.y, sh.px, sh.py, sh.x, sh.y) < 15) return [g]; }
+  for (const tu of e.turrets) if (tu.hp > 0) { const p = L2W(e, tu.lx, tu.ly); if (segDist(p.x, p.y, sh.px, sh.py, sh.x, sh.y) < 8) return [tu]; }
+  const l = W2L(e, sh.x, sh.y); return polyIn(e.c.poly, l.x, l.y) ? [null] : null;
+}
+function updateShots(dt) {
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i]; s.px = s.x; s.py = s.y; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    let hit = s.life <= 0;
+    if (!hit) for (const e of ents) {
+      if (!e.alive || e.side === s.side || (e.kind === 'ship' && Math.abs(e.x - s.x) > 40)) continue;
+      const h = shotHits(s, e);
+      if (h) { damage(e, s.dmg, s.x, s.y, s.owner, h[0]); addFx('glow', s.x, s.y, 10, 0.12, GL[e.kind === 'ship' && e.shield > 0 ? 'b' : 'o']); if (s.owner === player) { G.hitMark = Math.max(G.hitMark || 0, 0.15); SFX.hit(); } hit = true; break; }
+    }
+    if (!hit) for (let j = torps.length - 1; j >= 0; j--) { const t = torps[j]; if (t.side === s.side || Math.abs(t.x - s.x) > 20) continue; if (segDist(t.x, t.y, s.px, s.py, s.x, s.y) < (t.d === TORP.bomb ? 7 : 5)) { explode(t.x, t.y, 10, t.d.col, false); SFX.small(vol(t.x, t.y)); if (s.owner === player) toast(t.d.short === 'BOMBAS' ? 'BOMBA DERRIBADA' : 'TORPEDO DERRIBADO'); torps[j] = torps[torps.length - 1]; torps.pop(); hit = true; break; } }
+    if (!hit) for (const r of rocks) { if (Math.abs(r.x - s.x) > r.r + 14) continue; if (segDist(r.x, r.y, s.px, s.py, s.x, s.y) < r.r * 0.85) { hitRock(r, s.dmg, s.x, s.y); hit = true; break; } }
+    if (hit) { shots[i] = shots[shots.length - 1]; shots.pop(); }
+  }
+}
+function torpBlast(t) {
+  const d = t.d;
+  explode(t.x, t.y, d.blast * 0.7, d.col, true); SFX.boom(vol(t.x, t.y) * 0.9);
+  for (const e of ents) {
+    if (!e.alive || e.side === t.side) continue;
+    if (e.kind === 'ship') { const r = Math.hypot(e.x - t.x, e.y - t.y); if (r < d.blast + e.t.r) damage(e, d.vs * (1 - r / (d.blast + e.t.r) * 0.5), t.x, t.y, t.owner); }
+    else {
+      let sub = null;
+      for (const g of e.gens) if (g.hp > 0) { const p = L2W(e, g.lx, g.ly); if (Math.hypot(p.x - t.x, p.y - t.y) < d.blast + 16) sub = g; }
+      if (!sub) for (const tu of e.turrets) if (tu.hp > 0) { const p = L2W(e, tu.lx, tu.ly); if (Math.hypot(p.x - t.x, p.y - t.y) < d.blast) { damage(e, d.dmg, p.x, p.y, t.owner, tu); } }
+      const l = W2L(e, t.x, t.y);
+      if (sub) damage(e, d.dmg * 1.6, t.x, t.y, t.owner, sub);
+      else if (polyIn(e.c.poly, l.x, l.y) || polyNearest(e.c.poly, l.x, l.y).d < d.blast) damage(e, d.dmg, t.x, t.y, t.owner);
+    }
+  }
+  for (const r of rocks) if (Math.hypot(r.x - t.x, r.y - t.y) < d.blast + r.r) hitRock(r, d.dmg, r.x, r.y);
+}
+function updateTorps(dt) {
+  for (let i = torps.length - 1; i >= 0; i--) {
+    const t = torps[i], d = t.d; t.life -= dt; t.arm -= dt;
+    if (t.target && t.target.alive) {
+      const p = aimPoint(t.target, t), dd = Math.hypot(p.x - t.x, p.y - t.y), tt = dd / d.spd;
+      const tv = t.target.kind === 'ship' ? t.target : { vx: t.target.vx, vy: t.target.vy };
+      t.a = turnTo(t.a, Math.atan2(p.y + tv.vy * tt * 0.8 - t.y, p.x + tv.vx * tt * 0.8 - t.x), d.turn * dt);
+    }
+    const ca = Math.cos(t.a), sa = Math.sin(t.a);
+    t.vx += ca * d.acc * dt; t.vy += sa * d.acc * dt;
+    let vf = t.vx * ca + t.vy * sa, vl = -t.vx * sa + t.vy * ca; vl *= 1 - 4 * dt; vf = Math.min(vf, d.spd);
+    t.vx = ca * vf - sa * vl; t.vy = sa * vf + ca * vl;
+    t.x += t.vx * dt; t.y += t.vy * dt;
+    if (G.frame % 2 === 0) part(t.x - ca * 4, t.y - sa * 4, -ca * 30 + rand(-10, 10), -sa * 30 + rand(-10, 10), 0.45, '#a8a8b8', 1, 2);
+    let boom = t.life <= 0;
+    if (!boom && t.arm <= 0) for (const e of ents) {
+      if (!e.alive || e.side === t.side) continue;
+      if (e.kind === 'ship') { if (Math.hypot(e.x - t.x, e.y - t.y) < e.t.r + 5) { boom = true; break; } }
+      else if (Math.hypot(e.x - t.x, e.y - t.y) < e.R + 10) {
+        const l = W2L(e, t.x, t.y); if (polyIn(e.c.poly, l.x, l.y)) { boom = true; break; }
+        for (const g of e.gens) if (g.hp > 0) { const p = L2W(e, g.lx, g.ly); if (Math.hypot(p.x - t.x, p.y - t.y) < 18) boom = true; }
+        if (boom) break;
+      }
+    }
+    if (!boom) for (const r of rocks) if (Math.abs(r.x - t.x) < r.r + 4 && Math.hypot(r.x - t.x, r.y - t.y) < r.r * 0.85) { boom = true; break; }
+    if (boom) { torpBlast(t); torps[i] = torps[torps.length - 1]; torps.pop(); }
+  }
+}
+
+// ---------- colisiones ----------
+function collide(dt) {
+  const ships = ents.filter(e => e.kind === 'ship' && e.alive);
+  for (const s of ships) {
+    // asteroides
+    for (const r of rocks) {
+      const dx = s.x - r.x, dy = s.y - r.y, m = r.r * 0.85 + s.t.r * 0.7; if (Math.abs(dx) > m || Math.abs(dy) > m) continue;
+      const d = Math.hypot(dx, dy); if (d >= m || d === 0) continue;
+      const nx = dx / d, ny = dy / d, vn = s.vx * nx + s.vy * ny;
+      s.x = r.x + nx * m; s.y = r.y + ny * m;
+      if (vn < 0) { s.vx -= 1.6 * vn * nx; s.vy -= 1.6 * vn * ny; if (-vn > 60) { damage(s, -vn * 0.05, s.x - nx * s.t.r, s.y - ny * s.t.r, null); spark(s.x - nx * s.t.r, s.y - ny * s.t.r, '#d8c8a8', 6); if (s === player) SFX.small(0.6); } }
+    }
+    // naves capitales
+    for (const c of ents) {
+      if (c.kind !== 'cap' || !c.alive || Math.hypot(c.x - s.x, c.y - s.y) > c.R + s.t.r) continue;
+      const l = W2L(c, s.x, s.y), inside = polyIn(c.c.poly, l.x, l.y), n = polyNearest(c.c.poly, l.x, l.y);
+      if (!inside && n.d > s.t.r * 0.7) continue;
+      let nx = l.x - n.x, ny = l.y - n.y, d = Math.hypot(nx, ny) || 1; nx /= d; ny /= d; if (inside) { nx = -nx; ny = -ny; }
+      const m = s.t.r * 0.7 + 1, w = L2W(c, n.x + nx * m, n.y + ny * m); s.x = w.x; s.y = w.y;
+      const ca = Math.cos(c.a), sa = Math.sin(c.a), wx = ca * nx - sa * ny, wy = sa * nx + ca * ny, vn = (s.vx - c.vx) * wx + (s.vy - c.vy) * wy;
+      if (vn < 0) { s.vx -= 1.5 * vn * wx; s.vy -= 1.5 * vn * wy; if (-vn > 40) { damage(s, -vn * 0.1, s.x, s.y, null); spark(s.x - wx * 6, s.y - wy * 6, '#ffd080', 8); if (s === player) SFX.small(0.7); } }
+    }
+  }
+  // cazas entre sí
+  for (let i = 0; i < ships.length; i++) for (let j = i + 1; j < ships.length; j++) {
+    const a = ships[i], b = ships[j], m = (a.t.r + b.t.r) * 0.7, dx = b.x - a.x, dy = b.y - a.y;
+    if (Math.abs(dx) > m || Math.abs(dy) > m) continue; const d = Math.hypot(dx, dy); if (d >= m || d === 0) continue;
+    const nx = dx / d, ny = dy / d, rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny, push = (m - d) / 2;
+    a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+    if (rv < 0) { a.vx += rv * nx * 0.8; a.vy += rv * ny * 0.8; b.vx -= rv * nx * 0.8; b.vy -= rv * ny * 0.8; if (-rv > 60) { damage(a, -rv * 0.025, a.x + nx * 5, a.y + ny * 5, null); damage(b, -rv * 0.025, b.x - nx * 5, b.y - ny * 5, null); } }
+  }
+}
