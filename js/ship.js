@@ -64,7 +64,9 @@ function shipPhysics(s, dt) {
   if (!drone) {
     let wp = I.pitch != null ? I.pitch * 0.7 : clamp(((I.tz != null ? I.tz : s.z) - s.z) / 220, -1, 1) * 0.55;
     wp = clamp(wp, (-ZMAX - s.z) / 140, (ZMAX - s.z) / 140);
-    s.pitch = approach(s.pitch, clamp(wp, -0.8, 0.8), 1.7 * dt);
+    // el cabeceo sigue a la palanca con inercia (entra y sale suave)
+    s.pv = approach(s.pv || 0, clamp((clamp(wp, -0.8, 0.8) - s.pitch) * 3, -1.4, 1.4), 4 * dt);
+    s.pitch = clamp(s.pitch + s.pv * dt, -0.8, 0.8);
   }
   const cruise = t.spd * 0.62, vmin = drone ? 0 : t.spd * 0.3, vmax = t.spd * (boosting ? 1.6 : 1);
   let tgt = I.spd != null ? clamp(I.spd, vmin, vmax) : drone ? Math.max(0, I.th) * t.spd : I.th > 0 ? lerp(cruise, vmax, I.th) : lerp(cruise, vmin, -I.th);

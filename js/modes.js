@@ -53,9 +53,15 @@ function controlPlayer(dt) {
   if (OPTS.cockpit) {
     // cabina: WASD pilota (W sube, S baja, A/D ladean y giran; doble toque de A/D, tonel)
     // y el ratón mueve el punto de mira de los cañones
-    const yaw = (K('d') ? 1 : 0) - (K('a') ? 1 : 0), pit = (K('w') ? 1 : 0) - (K('s') ? 1 : 0);
-    I.aim = p.a + clamp(pad && Math.abs(pad.mx) > 0.2 ? pad.mx : yaw, -1, 1) * 1.3;
-    I.pitch = clamp(pad && Math.abs(pad.my) > 0.2 ? -pad.my : pit, -1, 1);
+    // mando suave, como la palanca de un avión planeando: al pulsar, la palanca se inclina poco a
+    // poco (más rápido cuanto más tiempo la mantienes); al soltar, vuelve despacio al centro
+    const yaw = pad && Math.abs(pad.mx) > 0.2 ? pad.mx : (K('d') ? 1 : 0) - (K('a') ? 1 : 0);
+    const pit = pad && Math.abs(pad.my) > 0.2 ? -pad.my : (K('w') ? 1 : 0) - (K('s') ? 1 : 0);
+    const stick = (v, t, held) => { const d = t - v, k = t && Math.sign(t) !== Math.sign(v) && v ? 3 : t ? 1.3 + Math.abs(v) * 1.2 : 0.9; return v + clamp(d, -k * dt, k * dt); };
+    p.sy = stick(p.sy || 0, yaw); p.sp = stick(p.sp || 0, pit);
+    const ey = p.sy * Math.abs(p.sy) * 0.4 + p.sy * 0.6, ep = p.sp * Math.abs(p.sp) * 0.4 + p.sp * 0.6;   // curva: precisión en el centro
+    I.aim = p.a + ey * p.t.turn * 0.85 / 4.5;
+    I.pitch = ep;
     if (pad && Math.abs(pad.ax) + Math.abs(pad.ay) > 0.2) { mouse.x = W / 2 + pad.ax * W * 0.3; mouse.y = Math.round(H * 0.44) + pad.ay * H * 0.3; }
     cockpitAim(p, dt);
   }

@@ -65,7 +65,7 @@ Con **V** pasas de la vista cenital a la de cabina y vuelves; se recuerda entre 
 
   | Entrada | Acción |
   |---------|--------|
-  | W / S | Subir / bajar (al soltar, la nave se nivela) |
+  | W / S | Subir / bajar |
   | A / D | Ladear y girar a izquierda / derecha |
   | Doble toque de A / D (o ← / →) | Tonel |
   | ↑ / ↓ (o X) | Acelerar / frenar; sin tocar, velocidad de crucero |
@@ -74,6 +74,7 @@ Con **V** pasas de la vista cenital a la de cabina y vuelves; se recuerda entre 
   | Mira sobre un enemigo | Lo **enfoca** (la mira se pone roja): pasa a ser tu blanco y los cañones apuntan solos a su punto de anticipación |
   | Clic izquierdo / derecho | Láser / torpedo, como en cenital |
 
+- **Mando suave, como un avión planeando:** W/S y A/D inclinan la palanca poco a poco (cuanto más tiempo las mantienes, más giras o cabeceas, hasta el máximo en cerca de un segundo) y al soltar vuelve despacio al centro: la nave sale del giro y se nivela planeando. Así puedes hacer correcciones pequeñas con toques cortos.
 - En el centro, la marca en forma de W indica el morro.
 - El horizonte se inclina en los virajes y gira con el tonel. Una escala de cabeceo marca la línea de nivel y cada 10 grados, y el altímetro muestra altitud, velocidad vertical y el aviso de techo o fondo de combate.
 - R fija el enemigo que se ve más cerca del punto de mira. El blanco lleva corchetes, blocaje y rombo de anticipación como en cenital; si queda fuera de la vista, una flecha en el borde indica hacia qué lado girar.
