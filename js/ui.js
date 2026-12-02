@@ -107,7 +107,7 @@ function drawHangar() {
   text(ship.role, 345, 46, '#8a9ab0');
   statBars(345, 58, ship);
   const td = TORP[ship.torp];
-  text('SECUNDARIA: ' + ship.nt + ' ' + td.short, 250, 112, td.col);
+  text('SECUNDARIA: ' + ship.nt + ' ' + td.short + ' (SE RECARGAN)', 250, 112, td.col);
   text(ship.desc, 250, 122, '#c8d0e0');
   if (ship.turret) text('ARTILLERO DE COLA AUTOMATICO', 250, 132, '#7fd0ff');
   text(ship.link + ' DE ' + ship.guns.length + ' CAÑONES POR DISPARO · ' + (ship.shield ? 'CON ESCUDOS' : 'SIN ESCUDOS'), 250, 142, '#8a9ab0');

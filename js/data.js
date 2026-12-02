@@ -11,9 +11,9 @@ const otherFac = f => f === 'reb' ? 'imp' : 'reb';
 
 // armas secundarias (botón derecho)
 const TORP = {
-  proton: { name: 'TORPEDO DE PROTONES', short: 'TORPEDOS', dmg: 140, vs: 38, spd: 430, acc: 900, turn: 2.4, life: 4.5, blast: 34, cd: 0.9, col: '#7fd0ff', gl: 'b' },
-  conc: { name: 'MISIL DE CONMOCION', short: 'MISILES', dmg: 65, vs: 42, spd: 600, acc: 1400, turn: 3.6, life: 3.2, blast: 20, cd: 0.55, col: '#ffd27a', gl: 'o' },
-  bomb: { name: 'BOMBA DE PROTONES', short: 'BOMBAS', dmg: 200, vs: 32, spd: 300, acc: 500, turn: 1.2, life: 5, blast: 60, cd: 1.2, col: '#ff8ae0', gl: 'p' },
+  proton: { name: 'TORPEDO DE FOTONES', short: 'TORPEDOS', rech: 4, dmg: 140, vs: 38, spd: 430, acc: 900, turn: 2.4, life: 4.5, blast: 34, cd: 0.9, col: '#7fd0ff', gl: 'b' },
+  conc: { name: 'MISIL DE CONMOCION', short: 'MISILES', rech: 2.5, dmg: 65, vs: 42, spd: 600, acc: 1400, turn: 3.6, life: 3.2, blast: 20, cd: 0.55, col: '#ffd27a', gl: 'o' },
+  bomb: { name: 'BOMBA DE FOTONES', short: 'BOMBAS', rech: 5, dmg: 200, vs: 32, spd: 300, acc: 500, turn: 1.2, life: 5, blast: 60, cd: 1.2, col: '#ff8ae0', gl: 'p' },
 };
 
 // cazas: el morro apunta a +x; guns = cañones en coordenadas locales; link = cañones por disparo
@@ -51,7 +51,7 @@ const SHIPS = {
   tieb: {
     id: 'tieb', name: 'TIE BOMBER', fac: 'imp', role: 'BOMBARDERO', hull: 210, shield: 0, spd: 185, acc: 260, turn: 2.7, r: 12,
     guns: [[8, -3], [8, 3]], link: 2, gun: { dmg: 9, cd: 0.2, cost: 3, spd: 740, life: 0.85 }, torp: 'bomb', nt: 8,
-    desc: 'BOMBAS DE PROTONES DEVASTADORAS CONTRA NAVES GRANDES',
+    desc: 'BOMBAS DE FOTONES DEVASTADORAS CONTRA NAVES GRANDES',
   },
   tiea: {
     id: 'tiea', name: 'TIE ADVANCED', fac: 'imp', role: 'CAZA DE ELITE', hull: 130, shield: 50, spd: 280, acc: 450, turn: 4.4, r: 10,

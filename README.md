@@ -71,12 +71,13 @@ Con **V** pasas de la vista cenital a la trasera y vuelves; se recuerda entre pa
   | | **Apunta:** los cañones disparan hacia la mira dentro de un cono de unos 25 grados alrededor del morro; fuera del cono la mira se vuelve gris y los disparos salen por el borde (cuadradito) |
   | Mira sobre un enemigo | Lo **enfoca** (la mira se pone roja): pasa a ser tu blanco y los cañones apuntan solos a su punto de anticipación |
   | W / S (o ↑ / ↓) | Acelerar / frenar; sin tocar, velocidad de crucero |
-  | A / D | **Voltear** la nave sobre su eje (alabeo); al soltar vuelve sola a su posición normal |
+  | A / D | **Voltear** la nave sobre su eje (alabeo). Al soltar cerca de la posición derecha, se endereza sola; boca abajo, sigue así hasta que la voltees |
   | ← / → | Tonel de esquiva |
   | Mayús / Espacio | Turbo |
   | Clic izquierdo / derecho | Láser / torpedo, como en cenital |
 
 - Sin mando y cerca del nivel, la nave se nivela sola, planeando. En lo alto de un rizo pierdes velocidad y la recuperas al bajar; puedes volar boca abajo.
+- **Recuperar arriba y abajo tras un rizo:** después de medio rizo vas boca abajo y con el rumbo invertido. Voltea con A o D: en cuanto la nave se acerca a la posición derecha, se endereza sola y la cámara, el horizonte y la escala de cabeceo vuelven a su sitio (la maniobra Immelmann: medio rizo y medio tonel para dar la vuelta).
 - La marca en forma de W, por delante de la nave, indica hacia dónde apunta el morro.
 - El horizonte se inclina un poco en los virajes. Una escala de cabeceo marca la línea de nivel y cada 10 grados, y el altímetro muestra altitud, velocidad vertical y el aviso de techo o fondo de combate.
 - R fija el enemigo que se ve más cerca del punto de mira. El blanco lleva corchetes, blocaje y rombo de anticipación como en cenital; si queda fuera de la vista, una flecha en el borde indica hacia qué lado girar.
@@ -87,7 +88,7 @@ Con **V** pasas de la vista cenital a la trasera y vuelves; se recuerda entre pa
 
 | Alianza | Rol | Casco | Escudo | Secundaria |
 |---------|-----|-------|--------|-----------|
-| X-WING | caza polivalente, 4 cañones | 100 | 50 | 6 torpedos de protones |
+| X-WING | caza polivalente, 4 cañones | 100 | 50 | 6 torpedos de fotones |
 | A-WING | interceptor, el más rápido | 75 | 35 | 12 misiles de conmoción |
 | Y-WING | cazabombardero lento; artillero de cola automático | 150 | 55 | 10 torpedos |
 | B-WING | caza de asalto, 3 cañones a la vez | 170 | 80 | 12 torpedos |
@@ -96,12 +97,13 @@ Con **V** pasas de la vista cenital a la trasera y vuelves; se recuerda entre pa
 |---------|-----|-------|--------|-----------|
 | TIE/LN | caza de línea, ágil | 127 | — | 4 misiles |
 | TIE INTERCEPTOR | 4 cañones, el más rápido | 132 | — | 6 misiles |
-| TIE BOMBER | bombardero | 242 | — | 8 bombas de protones |
+| TIE BOMBER | bombardero | 242 | — | 8 bombas de fotones |
 | TIE ADVANCED | caza de élite | 150 | 50 | 8 misiles |
 
 - Los escudos absorben el daño primero y se regeneran 5 s después del último impacto.
 - Las naves imperiales no tienen escudos (salvo el TIE Advanced), pero tienen más casco, giran un 20 % más y sus láseres pegan más fuerte.
 - Los torpedos y las bombas están pensados para naves grandes: a un caza solo le quitan unos 40 puntos.
+- **Las armas secundarias se recargan solas y nunca se agotan del todo:** un torpedo de fotones cada 4 s, un misil cada 2,5 s y una bomba cada 5 s, hasta la carga máxima. En el panel, la casilla que se está recargando se va llenando.
 - Los cañones **convergen**: todos apuntan al mismo punto, a la distancia del blanco, para que los de las puntas de las alas no pasen a los lados.
 
 ## Misiones

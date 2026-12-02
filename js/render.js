@@ -383,7 +383,7 @@ function drawHUD(ck) {
   // panel de armas y blanco
   const rx = W - 156, ry = H - 62; box(rx, ry, 150, 56);
   const td = TORP[p.t.torp];
-  if (td) { text(td.short + ' ' + p.torps, rx + 5, ry + 4, p.torps ? td.col : '#6a3a3a'); for (let i = 0; i < p.t.nt; i++) R(rx + 72 + (i % 12) * 6, ry + 4 + (i >= 12 ? 4 : 0), 4, 3, i < p.torps ? td.col : '#22283a'); }
+  if (td) { text(td.short + ' ' + p.torps, rx + 5, ry + 4, p.torps ? td.col : '#6a3a3a'); for (let i = 0; i < p.t.nt; i++) R(rx + 72 + (i % 12) * 6, ry + 4 + (i >= 12 ? 4 : 0), 4, 3, i < p.torps ? td.col : '#22283a'); if (p.torps < p.t.nt) { const i = p.torps; ctx.fillStyle = td.col; ctx.fillRect(rx + 72 + (i % 12) * 6, ry + 4 + (i >= 12 ? 4 : 0), Math.round(4 * (p.torpR || 0)), 3); } }
   const t = p.target;
   if (t && t.alive) {
     const d = Math.round(dist(p, t) / 10);

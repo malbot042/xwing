@@ -192,11 +192,13 @@ function ckHUD() {
   // escala de cabeceo: línea de nivel y marcas cada 10 grados, inclinadas con el alabeo
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H - 70); ctx.clip();
   ctx.strokeStyle = 'rgba(120,200,160,0.45)'; ctx.lineWidth = 1;
+  const az = CAM.a + (Math.cos(CAM.vp) < 0 ? Math.PI : 0);   // rumbo hacia el que mira de verdad la cámara
   for (let k = -6; k <= 6; k++) {
-    const e = wrap(k * 0.1745 - CAM.vp); if (Math.abs(e) > 0.6) continue;
-    const yy = -Math.tan(e) * CKf, w = k ? 24 : 70, a = ckRot(-w, yy), b = ckRot(-w * 0.35, yy), c = ckRot(w * 0.35, yy), d = ckRot(w, yy);
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
-    if (k) text(String(Math.abs(k * 10)), d.x + 4, d.y - 2, 'rgba(120,200,160,0.7)', 1, 'left', null);
+    const el = k * 0.1745, w = k ? 0.06 : 0.17, q0 = ckSky(az, el), qa = ckSky(az - w, el), qb = ckSky(az + w, el);
+    if (!q0 || !qa || !qb) continue;
+    const m = (u, v, t) => ({ x: u.x + (v.x - u.x) * t, y: u.y + (v.y - u.y) * t }), a2 = m(qa, q0, 0.65), b2 = m(qb, q0, 0.65);
+    ctx.beginPath(); ctx.moveTo(qa.x, qa.y); ctx.lineTo(a2.x, a2.y); ctx.moveTo(qb.x, qb.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
+    if (k) text(String(Math.abs(k * 10)), qb.x + 4, qb.y - 2, 'rgba(120,200,160,0.7)', 1, 'left', null);
   }
   ctx.restore();
   // morro: hacia dónde apunta la nave

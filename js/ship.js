@@ -65,7 +65,12 @@ function shipPhysics(s, dt) {
     // mando por velocidad de cabeceo (jugador en vista trasera): permite rizos y vuelo invertido
     // alabeo: A/D voltean la nave sobre su eje; al soltar vuelve sola a la posición normal
     if (I.rollIn) s.rr = approach(s.rr || 0, I.rollIn * 2.8, 7 * dt);
-    else { const lv = Math.round((s.roll || 0) / 6.283) * 6.283, d = (s.roll || 0) - lv; s.rr = approach(s.rr || 0, clamp(-d * 3, -2.6, 2.6), 10 * dt); }
+    else {
+      // «derecha» depende del cabeceo: tras medio rizo (cabeceo ~180) lo derecho es un alabeo de 180.
+      // Cerca de lo derecho se endereza sola; boca abajo sigue así hasta que voltees con A/D
+      const base = Math.cos(s.pitch) >= 0 ? 0 : Math.PI, r0 = s.roll || 0, lv = base + Math.round((r0 - base) / 6.283) * 6.283, d = r0 - lv;
+      s.rr = approach(s.rr || 0, Math.abs(d) < 1.2 ? clamp(-d * 3, -2.6, 2.6) : 0, 10 * dt);
+    }
     s.roll = (s.roll || 0) + s.rr * dt;
     // la palanca manda velocidades de cabeceo y giro respecto a la nave; con alabeo se reparten
     const r = s.roll, q = I.prate * t.turn * 0.55, w = (I.yrate || 0) * t.turn * 0.6, cr = Math.cos(r), sr = Math.sin(r);
@@ -73,7 +78,7 @@ function shipPhysics(s, dt) {
     s.pv = approach(s.pv || 0, q * cr - w * sr, t.turn * 1.6 * dt);
     s.avT = (q * sr + w * cr) / cps;
     // sin mando y cerca del nivel, la nave se nivela sola despacio, planeando
-    if (!I.prate && !I.yrate && !I.rollIn) { const lv = Math.round(s.pitch / Math.PI) * Math.PI, d = s.pitch - lv; if (Math.abs(d) < 0.6) s.pv = approach(s.pv, -d * 1.1, 1.2 * dt); }
+    if (!I.prate && !I.yrate && !I.rollIn && Math.cos(s.pitch) * Math.cos(s.roll) > 0.5) { const lv = Math.round(s.pitch / Math.PI) * Math.PI, d = s.pitch - lv; if (Math.abs(d) < 0.6) s.pv = approach(s.pv, -d * 1.1, 1.2 * dt); }
     s.pitch += s.pv * dt;
   } else if (!drone) {
     s.avT = null; s.roll = 0; s.rr = 0;
@@ -122,6 +127,8 @@ function shipPhysics(s, dt) {
   s.th = approach(s.th, clamp(s.v / t.spd - 0.2, 0, 1) + (boosting ? 0.6 : 0), dt * 4);
   if (boosting) s.energy -= 26 * dt; else s.energy = Math.min(100, s.energy + 24 * dt);
   if (t.shield && G.t - s.hitT > 5) s.shield = Math.min(t.shield, s.shield + t.shield * 0.05 * dt);
+  // las armas secundarias se recargan solas: nunca se agotan del todo
+  const td = TORP[t.torp]; if (td && s.torps < t.nt) { s.torpR = (s.torpR || 0) + dt / td.rech; if (s.torpR >= 1) { s.torpR = 0; s.torps++; } } else s.torpR = 0;
   s.cd -= dt; s.tcd -= dt; s.flash = Math.max(0, s.flash - dt * 5); s.shFlash = Math.max(0, s.shFlash - dt * 4);
   // estela del motor
   if (s.th > 0.15 && G.frame % 2 === 0 && Math.abs(s.x - G.cam.x) < W * 1.5 && Math.abs(s.y - G.cam.y) < W * 1.5) {
