@@ -8,8 +8,8 @@ const hit = (x, y, w, h) => { const mx = umx(), my = umy(); return mx >= x && my
 const clickIn = (x, y, w, h) => pressed.lmb && hit(x, y, w, h);
 const CONTROLS = [
   ['RATON', 'PILOTA Y APUNTA'], ['W / S', 'ACELERAR / FRENAR'], ['A / D', 'VOLTEAR LA NAVE'], ['FLECHA IZ/DE', 'TONEL (ESQUIVA)'],
-  ['CLIC IZQ.', 'LASER'], ['CLIC DER. / F', 'TORPEDO DE FOTONES'], ['MAYUS / ESP.', 'TURBO'], ['R · Q · E', 'BLANCO: MIRA · SIG. · ATACANTE'],
-  ['1 · 2 · 3', 'ESCUADRA: ATACAR · CUBRIR · LIBRE'], ['Z · N · C · M', 'VISION · MAPA · CRT · SONIDO'], ['P / ESC', 'PAUSA'],
+  ['CLIC IZQ.', 'LASER'], ['CLIC DER./F', 'TORPEDO DE FOTONES'], ['MAYUS / ESP.', 'TURBO'], ['R · Q · E', 'BLANCO: MIRA · SIG. · ATACANTE'],
+  ['1 · 2 · 3', 'ESCUADRA: ATACAR · CUBRIR · LIBRE'], ['Z N C M', 'VISION · MAPA · CRT · SONIDO'], ['P / ESC', 'PAUSA'],
 ];
 
 // fondo animado del título: el espacio con cazas cruzando

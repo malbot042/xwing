@@ -76,8 +76,8 @@ El vuelo es arcade, como un avión en la atmósfera y no como una nave en el vac
 
 El combate se ve en 3D desde detrás de tu nave:
 
-- La cámara va detrás y un poco por encima, y sigue a la nave con un ligero retraso: en los virajes y los picados se ve cómo la nave se inclina, gira y se adelanta a la cámara. Cada caza tiene su silueta trasera, con los motores encendidos según el empuje.
-- Los cazas se ven en escorzo según su rumbo y según los mires desde arriba o desde abajo (un poco más grandes de lo real para que se distingan), y las naves capitales, como bloques con cubierta, costados, quilla, cúpulas generadoras y torretas.
+- La cámara va detrás y un poco por encima, y sigue a la nave con un ligero retraso: en los virajes y los picados se ve cómo la nave se inclina, gira y se adelanta a la cámara.
+- **Cazas en 3D simulado:** cada caza se dibuja con dos siluetas planas colocadas con su orientación real: la planta (en el plano de las alas) y la sección trasera. Al cabecear, virar o alabear se ven de canto, de lado, por arriba o por abajo (más oscuros por la panza) y, de frente, sin el brillo de los motores. Tu nave y las demás se dibujan igual (las otras, un poco más grandes de lo real para que se distingan). Las naves capitales, como bloques con cubierta, costados, quilla, cúpulas generadoras y torretas.
 - Estrellas y planetas al fondo giran con tu rumbo; el polvo espacial cercano da sensación de velocidad.
 - Sin mando y cerca del nivel, la nave se nivela sola, planeando. En lo alto de un rizo pierdes velocidad y la recuperas al bajar; puedes volar boca abajo.
 - **Recuperar arriba y abajo tras un rizo:** después de medio rizo vas boca abajo y con el rumbo invertido. Voltea con A o D: en cuanto la nave se acerca a la posición derecha, se endereza sola y la cámara, el horizonte y la escala de cabeceo vuelven a su sitio (la maniobra Immelmann: medio rizo y medio tonel para dar la vuelta).
@@ -131,7 +131,7 @@ Las misiones completadas se marcan con `*` en el hangar, con tu mejor tiempo.
 
 ## IA
 
-Los cazas persiguen con anticipación de tiro, hacen pasadas y se apartan al cruzarse, esquivan cuando reciben impactos, rodean asteroides y naves grandes, y usan misiles de vez en cuando. Los bombarderos van a por naves grandes. Tus compañeros vuelan en formación hasta que hay enemigos cerca y obedecen las órdenes 1, 2 y 3. Las torretas de las naves capitales disparan a los cazas a menos de 650 m.
+Los cazas persiguen con anticipación de tiro y hacen pasadas. **Giran bastante menos que tú** (en fácil, algo más de la mitad; en difícil y el as del duelo, cerca de lo tuyo) y entran en los virajes despacio, así que se les puede ganar la cola: al cruzarse, si los tienes detrás o si llevan un rato dando vueltas sin poder apuntarte, se alejan en línea casi recta un par de segundos y vuelven en un arco abierto. Cuando reciben impactos esquivan con eses amplias, sin turbo, de modo que se les puede seguir; rodean asteroides y naves grandes, y usan misiles de vez en cuando. Los bombarderos van a por naves grandes. Tus compañeros vuelan en formación hasta que hay enemigos cerca y obedecen las órdenes 1, 2 y 3. Las torretas de las naves capitales disparan a los cazas a menos de 650 m.
 
 > Para que la dirección de GitHub Pages funcione, Pages debe estar activado en **Settings → Pages → Deploy from a branch → rama `main`, carpeta `/ (root)`**.
 

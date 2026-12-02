@@ -40,7 +40,7 @@ function pickTarget(s) {
 }
 function avoid(s, aim) {
   // anticipa la posición y se aparta de asteroides y naves capitales
-  const look = 0.9, px = s.x + s.vx * look, py = s.y + s.vy * look;
+  const look = 1.4, px = s.x + s.vx * look, py = s.y + s.vy * look;
   for (const r of rocks) {
     if (Math.abs(r.x - px) > r.r + 120 || Math.abs(r.y - py) > r.r + 120 || Math.abs(r.z - s.z) > r.r + s.t.r + 15) continue;
     const d = segDist(r.x, r.y, s.x, s.y, px, py);
@@ -94,19 +94,24 @@ function aiShip(s, dt) {
   // altitud: busca la del blanco (sobre la cubierta si es una nave grande)
   I.tz = isCap ? 40 : zOf(tg) + (tg.vz || 0) * Math.min(d / gspd, 1.5) + err * 120;
   // reacciona a los impactos
-  if (G.t - s.hitT < 0.25 && ai.st === 'pursue' && Math.random() < 0.25 * sk.react && !isCap) { ai.st = 'evade'; ai.t = rand(0.8, 1.6); ai.ev = Math.random() < 0.5 ? 1 : -1; if (Math.random() < 0.5) I.roll = ai.ev; }
+  if (G.t - s.hitT < 0.25 && ai.st === 'pursue' && Math.random() < 0.25 * sk.react && !isCap) { ai.st = 'evade'; ai.t = rand(1.5, 3); ai.ev = Math.random() < 0.5 ? 1 : -1; if (Math.random() < 0.5) I.roll = ai.ev; }
   if (ai.st === 'pursue') {
-    I.th = 1; I.boost = d > 900 && s.energy > 50;
-    const close = isCap ? 260 : 95 + ai.off * 30;
-    if (d < close && (isCap || Math.random() < dt * 3)) { ai.st = 'break'; ai.t = isCap ? rand(2.2, 3.2) : rand(0.7, 1.4); ai.ba = s.a + (Math.random() < 0.5 ? 1 : -1) * rand(1.2, 2.2); ai.bz = clamp(s.z + rand(-1, 1) * 220, -ZMAX + 60, ZMAX - 60); }
+    I.th = 1; I.boost = d > 1200 && s.energy > 60;
+    // si el blanco se le ha pasado (cruce de frente o lo tiene a la cola) o está encima, se aleja
+    // en línea casi recta un rato antes de volver en un arco abierto, en vez de dar la vuelta en seco
+    const close = isCap ? 260 : 120 + ai.off * 40, behindMe = !isCap && d < 380 && Math.abs(wrap(angTo(s, tg) - s.a)) > 2.2;
+    // dando vueltas sin poder apuntar (le ganan el giro): se separa para rehacer la pasada
+    ai.circ = !isCap && d < 500 && Math.abs(wrap(angTo(s, tg) - s.a)) > 0.9 ? (ai.circ || 0) + dt : 0;
+    if ((d < close && (isCap || Math.random() < dt * 3)) || (behindMe && Math.random() < dt * 0.8) || ai.circ > rand(2, 4)) { ai.circ = 0; ai.st = 'break'; ai.t = isCap ? rand(2.2, 3.2) : rand(1.4, 2.6); ai.ba = s.a + (Math.random() < 0.5 ? 1 : -1) * rand(0.25, 0.7); ai.bz = clamp(s.z + rand(-1, 1) * 220, -ZMAX + 60, ZMAX - 60); }
     // si el blanco está más cerca que el láser y casi de cara, reduce para no pasarse
     if (!isCap && d < 220 && Math.abs(wrap(aim - s.a)) < 0.4) I.th = -0.4;
   } else if (ai.st === 'break') {
-    aim = ai.ba; I.th = 1; I.boost = s.energy > 30; I.tz = isCap ? 120 : ai.bz;
+    aim = ai.ba; I.th = isCap ? 1 : 0.55; I.boost = isCap && s.energy > 30; I.tz = isCap ? 120 : ai.bz;
     if (ai.t <= 0) ai.st = 'pursue';
   } else if (ai.st === 'evade') {
     const src = ai.threat && ai.threat.alive ? ai.threat : tg;
-    aim = Math.atan2(s.y - src.y, s.x - src.x) + ai.ev * (0.9 + Math.sin(G.t * 5 + ai.off) * 0.6); I.th = 1; I.boost = s.energy > 25; I.tz = clamp(s.z + ai.ev * 200, -ZMAX, ZMAX);
+    // evasión: eses amplias alejándose del atacante, sin turbo (se le puede seguir)
+    aim = Math.atan2(s.y - src.y, s.x - src.x) + ai.ev * (0.7 + Math.sin(G.t * 1.6 + ai.off * 5) * 0.7); I.th = 0.5; I.tz = clamp(s.z + ai.ev * Math.sin(G.t * 1.2 + ai.off) * 200, -ZMAX + 40, ZMAX - 40);
     if (ai.t <= 0) ai.st = 'pursue';
   }
   I.aim = avoid(s, aim);

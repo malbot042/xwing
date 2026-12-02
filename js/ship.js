@@ -88,7 +88,8 @@ function shipPhysics(s, dt) {
     let wp = I.pitch != null ? I.pitch * 0.7 : clamp(((I.tz != null ? I.tz : s.z) - s.z) / 220, -1, 1) * 0.55;
     wp = clamp(wp, (-ZMAX - s.z) / 140, (ZMAX - s.z) / 140);
     // el cabeceo sigue a la palanca con inercia (entra y sale suave)
-    s.pv = approach(s.pv || 0, clamp((clamp(wp, -0.8, 0.8) - s.pitch) * 3, -1.4, 1.4), 4 * dt);
+    const pk = s.ai ? 0.65 : 1;   // la IA cabecea más despacio
+    s.pv = approach(s.pv || 0, clamp((clamp(wp, -0.8, 0.8) - s.pitch) * 3, -1.4 * pk, 1.4 * pk), 4 * pk * dt);
     s.pitch = clamp(s.pitch + s.pv * dt, -0.8, 0.8);
   }
   const cruise = t.spd * 0.62, vmin = drone ? 0 : t.spd * 0.3, vmax = t.spd * (boosting ? 1.6 : 1);
@@ -105,8 +106,11 @@ function shipPhysics(s, dt) {
   // giro: más cerrado a baja velocidad, más abierto con turbo
   const sf = s.v / t.spd, rate = t.turn * (1.35 - 0.45 * clamp(sf, 0, 1.6)) * (boosting ? 0.8 : 1);
   // el morro tiene inercia de giro: entra y sale de las curvas con suavidad
-  const want = s.avT != null && I.prate != null ? clamp(s.avT, -rate * 1.3, rate * 1.3) : clamp(wrap(I.aim - s.a) * 4.5, -rate, rate);
-  s.av = approach(s.av || 0, want, rate * 7 * dt);
+  // la IA gira bastante menos que el jugador (según la dificultad) y entra en los virajes despacio:
+  // sus maniobras son arcos amplios y se le puede ganar la cola
+  const aiR = s.ai && s !== player && !drone ? (s.ai.elite ? AI_TURN[2] : AI_TURN[G.diffI] || AI_TURN[1]) : 0;
+  const want = s.avT != null && I.prate != null ? clamp(s.avT, -rate * 1.3, rate * 1.3) : aiR ? clamp(wrap(I.aim - s.a) * 2.5, -aiR * Math.sqrt(t.turn * 4.3), aiR * Math.sqrt(t.turn * 4.3)) : clamp(wrap(I.aim - s.a) * 4.5, -rate, rate);
+  s.av = approach(s.av || 0, want, rate * (aiR ? 2.6 : 7) * dt);
   s.a = wrap(s.a + s.av * dt);
   s.bank = approach(s.bank || 0, clamp(s.av / t.turn, -1, 1) * 0.6 * (Math.cos(s.pitch) < 0 ? -1 : 1), dt * 3);
   // los virajes cerrados cuestan velocidad, como a un avión
@@ -205,6 +209,10 @@ function turretGunner(s, dt) {
   shots.push({ x: s.x, y: s.y, z: s.z, px: s.x, py: s.y, vx: s.vx * 0.5 + Math.cos(a) * 700, vy: s.vy * 0.5 + Math.sin(a) * 700, vz: (best.z + best.vz * tt - s.z) / tt, life: 0.7, dmg: 1.2, side: s.side, owner: s, col: '#7fd0ff', core: '#e0f4ff', len: 6, w: 1 });
   if (s === player) SFX.laserR(0.35);
 }
+
+// giro máximo de la IA: fácil, normal, difícil/as (por la media entre el giro de la nave y 4.3, para
+// que las diferencias entre naves no decidan solas los combates entre IA). El jugador llega a 0.6·t.turn
+const AI_TURN = [0.3, 0.38, 0.46];
 
 // ---------- daño ----------
 function damage(e, dmg, x, y, src, sub) {

@@ -81,6 +81,12 @@ function ckBackground() {
 
 // ---------- objetos ----------
 function ckDrawShip(e, q) {
+  if (REAR_DRAW[e.id]) {
+    ckDraw3D(e, q, CK.big, false);
+    const s = q.s * CK.big;
+    if (e.t.id !== 'drone' && s < 1.2) { ctx.fillStyle = e.side === 0 ? 'rgba(90,168,255,0.8)' : 'rgba(255,74,58,0.8)'; ctx.fillRect(q.x - 1, q.y - Math.max(6, e.t.r * s * 0.6) - 3, 3, 2); }
+    return;
+  }
   const s = clamp(q.s * CK.big, 0.05, 7);   // los cazas se dibujan algo más grandes para que se lean bien
   // se ven más planos cuanto más a su altura estás; desde abajo, al revés
   const p = CAM, el = Math.atan2(CAM.z - e.z, Math.hypot(e.x - CAM.x, e.y - CAM.y)), sq = clamp(Math.abs(Math.sin(el)) * 1.2 + 0.3, 0.3, 1) * (el < 0 ? -1 : 1);
@@ -162,17 +168,34 @@ const REAR_DRAW = {
     glow(GL.b, -1.6, 0.5, 1.4 + th * 2.5, 0.9); glow(GL.b, 1.6, 0.5, 1.4 + th * 2.5, 0.9);
   },
 };
-function ckDrawPlayer(q, p) {
-  const s = clamp(q.s, 0.5, 12);
-  // la nave se inclina en los virajes, gira en el tonel y se ve un poco de lado si la cámara va retrasada
-  const roll = (p.roll || 0) - (CAM.r || 0) + (p.bank || 0) * 0.5 + (p.rollT ? (1 - p.rollT / 0.45) * 6.283 * p.rollDir : 0);
-  const side = clamp(Math.cos(wrap(p.a - CAM.a)), 0.55, 1);
-  ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(roll); ctx.scale(s * side, s);
-  REAR_DRAW[p.id](p.th);
-  if (p.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = p.flash * 0.6; C(0, 0, p.t.r, '#ff8040'); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-  ctx.restore();
-  if (p.shFlash > 0) { ctx.globalAlpha = p.shFlash * 0.4; ctx.strokeStyle = '#7fd0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(q.x, q.y, (p.t.r + 5) * s, (p.t.r + 1) * s, roll, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1; }
+// ---------- cazas en 3D simulado ----------
+// Cada caza se dibuja con dos siluetas planas colocadas con su orientación real en el espacio:
+// la planta (vista desde arriba, en el plano de las alas) y la sección trasera (vista desde atrás).
+// Proyectando los ejes de la nave a la pantalla, al cabecear, girar o alabear se ven de canto,
+// de lado o por arriba y por abajo, como un modelo 3D.
+function ckAxes(e, roll) {
+  const a = e.a, pt = e.pitch || 0, ca = Math.cos(a), sa = Math.sin(a), cp = Math.cos(pt), sp = Math.sin(pt), cr = Math.cos(roll), sr = Math.sin(roll);
+  const f = [ca * cp, sa * cp, sp], r0 = [-sa, ca, 0], u0 = [-ca * sp, -sa * sp, cp];
+  return { f, rt: [r0[0] * cr - u0[0] * sr, r0[1] * cr - u0[1] * sr, -u0[2] * sr], up: [u0[0] * cr + r0[0] * sr, u0[1] * cr + r0[1] * sr, u0[2] * cr] };
 }
+function ckDraw3D(e, q, big, me) {
+  const barrel = e.rollT ? (1 - e.rollT / 0.45) * 6.283 * e.rollDir : 0;
+  const roll = (e.roll || 0) + (e.bank || 0) * (me ? 0.5 : 1) + barrel, A = ckAxes(e, roll);
+  // pantalla por unidad a lo largo de cada eje (en torno al centro de la nave)
+  const o = ckView(e.x, e.y, e.z); if (o.f < CK.near) return;
+  const P0 = ckProj(o), ax = v => { const w = ckView(e.x + v[0] * 2, e.y + v[1] * 2, e.z + v[2] * 2); if (w.f < CK.near) return null; const p = ckProj(w); return { x: (p.x - P0.x) / 2 * big, y: (p.y - P0.y) / 2 * big }; };
+  const F = ax(A.f), R = ax(A.rt), U = ax(A.up); if (!F || !R || !U) return;
+  // desde dónde la vemos: por detrás o por delante, por encima o por debajo
+  const vx = CAM.x - e.x, vy = CAM.y - e.y, vz = CAM.z - e.z, behind = vx * A.f[0] + vy * A.f[1] + vz * A.f[2] < 0, above = vx * A.up[0] + vy * A.up[1] + vz * A.up[2] > 0;
+  const back = -e.t.r * 0.45, Q = { x: P0.x + F.x * back, y: P0.y + F.y * back };   // la sección trasera, detrás del centro
+  const plan = () => { ctx.save(); ctx.transform(F.x, F.y, R.x, R.y, P0.x, P0.y); if (!above) ctx.filter = 'brightness(0.6)'; SHIP_DRAW[e.id](behind ? e.th : 0); ctx.restore(); };
+  const rear = () => { ctx.save(); ctx.transform(R.x, R.y, -U.x, -U.y, Q.x, Q.y); if (!behind) ctx.filter = 'brightness(0.75)'; REAR_DRAW[e.id](behind ? e.th : 0); ctx.restore(); };
+  if (behind) { plan(); rear(); } else { rear(); plan(); }
+  const s = q.s * big;
+  if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = e.flash * 0.6; C(P0.x, P0.y, e.t.r * s, '#ff8040'); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  if (e.shFlash > 0) { ctx.globalAlpha = e.shFlash * (me ? 0.4 : 0.5); ctx.strokeStyle = '#7fd0ff'; ctx.lineWidth = me ? 2 : 1; ctx.beginPath(); ctx.arc(P0.x, P0.y, (e.t.r + 4) * s, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 1; }
+}
+function ckDrawPlayer(q, p) { ckDraw3D(p, q, 1, true); }
 
 // ---------- HUD de la vista trasera ----------
 function ckOnScreen(q) { return q && q.x > 8 && q.x < W - 8 && q.y > 8 && q.y < H - PANEL_H; }
