@@ -15,9 +15,9 @@ const ckBodies = (() => { const r = mulberry(99), a = []; for (let i = 0; i < 4;
 // mundo → vista: f hacia delante, l a la derecha, u hacia arriba (con el cabeceo de la nave)
 function updateChase(dt) {
   const p = player; if (!p || !p.alive) { CAM.ok = false; return; }
-  if (!CAM.ok) { CAM.a = p.a; CAM.p = p.pitch; CAM.ok = true; }
+  if (!CAM.ok) { CAM.a = p.a; CAM.p = p.pitch; CAM.r = p.roll || 0; CAM.ok = true; }
   const k = 1 - Math.exp(-3.5 * dt);
-  CAM.a = wrap(CAM.a + wrap(p.a - CAM.a) * k); CAM.p += (p.pitch - CAM.p) * k;
+  CAM.a = wrap(CAM.a + wrap(p.a - CAM.a) * k); CAM.p += (p.pitch - CAM.p) * k; CAM.r = (CAM.r || 0) + ((p.roll || 0) - (CAM.r || 0)) * (1 - Math.exp(-6 * dt));
   const cp = Math.cos(CAM.p), fx = Math.cos(CAM.a) * cp, fy = Math.sin(CAM.a) * cp, fz = Math.sin(CAM.p);
   CAM.x = p.x - fx * CK.back; CAM.y = p.y - fy * CK.back; CAM.z = p.z - fz * CK.back + CK.up;
   CAM.vp = CAM.p - Math.atan2(CK.up, CK.back + 900);   // mira al punto que tiene el morro delante: la nave queda abajo y el morro en el centro
@@ -162,7 +162,7 @@ const REAR_DRAW = {
 function ckDrawPlayer(q) {
   const p = player, s = clamp(q.s, 0.5, 12);
   // la nave se inclina en los virajes, gira en el tonel y se ve un poco de lado si la cámara va retrasada
-  const roll = (p.bank || 0) * 0.9 + (p.rollT ? (1 - p.rollT / 0.45) * 6.283 * p.rollDir : 0) + CKr;
+  const roll = (p.roll || 0) - (CAM.r || 0) + (p.bank || 0) * 0.5 + (p.rollT ? (1 - p.rollT / 0.45) * 6.283 * p.rollDir : 0);
   const side = clamp(Math.cos(wrap(p.a - CAM.a)), 0.55, 1);
   ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(roll); ctx.scale(s * side, s);
   REAR_DRAW[p.id](p.th);
@@ -243,7 +243,7 @@ function drawCockpit() {
   const p = player;
   CK.fov = CK.fovs[OPTS.fovI | 0] || 1.3; CKf = W / 2 / Math.tan(CK.fov / 2); CKh = Math.round(H * 0.44);
   if (!CAM.ok) updateChase(0);
-  CKr = -(p.bank || 0) * 0.25; CKrc = Math.cos(CKr); CKrs = Math.sin(CKr);
+  CKr = -(CAM.r || 0) - (p.bank || 0) * 0.2; CKrc = Math.cos(CKr); CKrs = Math.sin(CKr);
   ckBackground();
   // todo lo visible, ordenado de lejos a cerca
   const L = [];

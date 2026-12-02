@@ -49,28 +49,22 @@ function startGame() {
 // ---------- control del jugador ----------
 function controlPlayer(dt) {
   const p = player, I = p.in, wm = worldMouse();
-  I.pitch = null; I.prate = null; p.gunDir = null;
+  I.pitch = null; I.prate = null; I.yrate = null; I.rollIn = 0; p.gunDir = null;
   if (OPTS.cockpit) {
-      // mando suave, como la palanca de un avión planeando: al pulsar, la palanca se inclina poco a
-    // poco (más rápido cuanto más tiempo la mantienes); al soltar, vuelve despacio al centro
-    const yaw = pad && Math.abs(pad.mx) > 0.2 ? pad.mx : (K('d') ? 1 : 0) - (K('a') ? 1 : 0);
-    const pit = pad && Math.abs(pad.my) > 0.2 ? -pad.my : (K('w') ? 1 : 0) - (K('s') ? 1 : 0);
-    const stick = (v, t) => { const d = t - v, k = t && Math.sign(t) !== Math.sign(v) && v ? 2.4 : t ? 0.8 + Math.abs(v) * 0.8 : 2; return v + clamp(d, -k * dt, k * dt); };
-    p.sy = stick(p.sy || 0, yaw); p.sp = stick(p.sp || 0, pit);
-    const curve = v => v * Math.abs(v) * 0.4 + v * 0.6;   // precisión en el centro
-    // la mira también dirige: si se aparta del morro, la nave gira y cabecea suavemente hacia ella
+    // el ratón pilota: la nave gira y cabecea hacia el punto de mira (respecto a la propia nave,
+    // así que ladeada, «arriba» es hacia su techo). A/D la voltean sobre su eje
     let ay = 0, ap = 0;
     const cpn = Math.cos(p.pitch), nq = CAM.ok ? ckPt(p.x + Math.cos(p.a) * cpn * 900, p.y + Math.sin(p.a) * cpn * 900, p.z + Math.sin(p.pitch) * 900) : null;
     if (nq) {
-      const Rr = Math.tan(GUN_CONE) * CKf, dz = v => Math.abs(v) < 0.12 ? 0 : v - Math.sign(v) * 0.12;
-      const c = Math.cos(-CKr), sn = Math.sin(-CKr), mx = mouse.x - nq.x, my = mouse.y - nq.y;
-      ay = clamp(dz((mx * c - my * sn) / Rr), -1, 1) * 0.35; ap = -clamp(dz((mx * sn + my * c) / Rr), -1, 1) * 0.35;
+      const Rr = Math.tan(GUN_CONE) * CKf, dz = v => Math.abs(v) < 0.08 ? 0 : (v - Math.sign(v) * 0.08) / 0.92;
+      // la pantalla ya gira con la nave: solo se descuenta el retraso de la cámara y la inclinación de adorno
+      const rr = -(CKr + (p.roll || 0)), c = Math.cos(rr), sn = Math.sin(rr), mx = mouse.x - nq.x, my = mouse.y - nq.y;
+      const curve = v => v * Math.abs(v) * 0.35 + v * 0.65;   // precisión cerca del morro
+      ay = curve(clamp(dz((mx * c - my * sn) / Rr), -1, 1)); ap = -curve(clamp(dz((mx * sn + my * c) / Rr), -1, 1));
     }
-    // boca abajo, girar a la derecha de la nave es girar a la izquierda del mundo
-    const inv = Math.cos(p.pitch) < 0 ? -1 : 1;
-    I.aim = p.a + clamp(curve(p.sy) + ay, -1, 1) * inv * p.t.turn * 0.6 / 4.5;
-    // W/S mandan la velocidad de cabeceo: manteniendo W, la nave da un rizo completo
-    I.prate = clamp(curve(p.sp) + ap, -1, 1);
+    if (pad && Math.abs(pad.mx) > 0.2) ay = pad.mx; if (pad && Math.abs(pad.my) > 0.2) ap = -pad.my;
+    I.prate = ap; I.yrate = ay;
+    I.rollIn = (K('d') ? 1 : 0) - (K('a') ? 1 : 0);
     if (pad && Math.abs(pad.ax) + Math.abs(pad.ay) > 0.2) { mouse.x = W / 2 + pad.ax * W * 0.3; mouse.y = Math.round(H * 0.44) + pad.ay * H * 0.3; }
     cockpitAim(p, dt);
   }
@@ -81,10 +75,10 @@ function controlPlayer(dt) {
     else if (Math.hypot(wm.x - p.x, wm.y - p.y) > 6) I.aim = Math.atan2(wm.y - p.y, wm.x - p.x);
   }
   if (OPTS.cockpit) {
-    // gas: flechas arriba/abajo (o X para frenar); sin tocar, velocidad de crucero
-    I.th = (K('arrowup') ? 1 : 0) - (K('arrowdown') || K('x') ? 1 : 0);
-    const tap = k => { const r = pressed[k] && G.t - (G.tap[k] || -9) < 0.3; if (pressed[k]) G.tap[k] = G.t; return r; };
-    if (tap('a') || pressed.arrowleft) I.roll = -1; else if (tap('d') || pressed.arrowright) I.roll = 1;
+    // gas: W / S (o flechas) aceleran y frenan; sin tocar, velocidad de crucero. ← / →: tonel de esquiva
+    I.th = (K('w') || K('arrowup') ? 1 : 0) - (K('s') || K('arrowdown') ? 1 : 0);
+    if (pad && Math.abs(pad.ay) > 0.3 && !(Math.abs(pad.ax) > 0.2)) I.th = 0;
+    if (pressed.arrowleft) I.roll = -1; else if (pressed.arrowright) I.roll = 1;
     if (pad && pressed.padroll) I.roll = pad.mx < 0 ? -1 : 1;
   } else {
     I.th = (K('w') || K('arrowup') ? 1 : 0) - (K('s') || K('arrowdown') ? 1 : 0);

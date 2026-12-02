@@ -63,11 +63,20 @@ function shipPhysics(s, dt) {
   // La capa de combate tiene techo y suelo blandos que enderezan la nave
   if (!drone && I.prate != null) {
     // mando por velocidad de cabeceo (jugador en vista trasera): permite rizos y vuelo invertido
-    s.pv = approach(s.pv || 0, I.prate * t.turn * 0.5, t.turn * 1.6 * dt);
-    // al soltar cerca del nivel, la nave se nivela sola despacio, planeando
-    if (!I.prate) { const lv = Math.round(s.pitch / Math.PI) * Math.PI, d = s.pitch - lv; if (Math.abs(d) < 0.6) s.pv = approach(s.pv, -d * 1.1, 1.2 * dt); }
+    // alabeo: A/D voltean la nave sobre su eje; al soltar vuelve sola a la posición normal
+    if (I.rollIn) s.rr = approach(s.rr || 0, I.rollIn * 2.8, 7 * dt);
+    else { const lv = Math.round((s.roll || 0) / 6.283) * 6.283, d = (s.roll || 0) - lv; s.rr = approach(s.rr || 0, clamp(-d * 3, -2.6, 2.6), 10 * dt); }
+    s.roll = (s.roll || 0) + s.rr * dt;
+    // la palanca manda velocidades de cabeceo y giro respecto a la nave; con alabeo se reparten
+    const r = s.roll, q = I.prate * t.turn * 0.55, w = (I.yrate || 0) * t.turn * 0.6, cr = Math.cos(r), sr = Math.sin(r);
+    const cpp = Math.cos(s.pitch), cps = (cpp < 0 ? -1 : 1) * Math.max(Math.abs(cpp), 0.25);
+    s.pv = approach(s.pv || 0, q * cr - w * sr, t.turn * 1.6 * dt);
+    s.avT = (q * sr + w * cr) / cps;
+    // sin mando y cerca del nivel, la nave se nivela sola despacio, planeando
+    if (!I.prate && !I.yrate && !I.rollIn) { const lv = Math.round(s.pitch / Math.PI) * Math.PI, d = s.pitch - lv; if (Math.abs(d) < 0.6) s.pv = approach(s.pv, -d * 1.1, 1.2 * dt); }
     s.pitch += s.pv * dt;
   } else if (!drone) {
+    s.avT = null; s.roll = 0; s.rr = 0;
     // tras un rizo, vuelve a una actitud normal equivalente (mismo morro, sin ir boca abajo)
     if (Math.cos(s.pitch) < 0) { s.a = wrap(s.a + Math.PI); s.pitch = Math.PI - s.pitch; s.pv = -(s.pv || 0); }
     s.pitch = wrap(s.pitch);
@@ -91,7 +100,7 @@ function shipPhysics(s, dt) {
   // giro: más cerrado a baja velocidad, más abierto con turbo
   const sf = s.v / t.spd, rate = t.turn * (1.35 - 0.45 * clamp(sf, 0, 1.6)) * (boosting ? 0.8 : 1);
   // el morro tiene inercia de giro: entra y sale de las curvas con suavidad
-  const want = clamp(wrap(I.aim - s.a) * 4.5, -rate, rate);
+  const want = s.avT != null && I.prate != null ? clamp(s.avT, -rate * 1.3, rate * 1.3) : clamp(wrap(I.aim - s.a) * 4.5, -rate, rate);
   s.av = approach(s.av || 0, want, rate * 7 * dt);
   s.a = wrap(s.a + s.av * dt);
   s.bank = approach(s.bank || 0, clamp(s.av / t.turn, -1, 1) * 0.6 * (Math.cos(s.pitch) < 0 ? -1 : 1), dt * 3);

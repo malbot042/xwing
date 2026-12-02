@@ -63,22 +63,20 @@ Con **V** pasas de la vista cenital a la trasera y vuelves; se recuerda entre pa
 
 - Los cazas se ven en escorzo según su rumbo y según los mires desde arriba o desde abajo (un poco más grandes de lo real para que se distingan), y las naves capitales, como bloques con cubierta, costados, quilla, cúpulas generadoras y torretas.
 - Estrellas y planetas al fondo giran con tu rumbo; el polvo espacial cercano da sensación de velocidad.
-- **Controles:** el pilotaje va con el teclado y la puntería con el ratón.
+- **Controles:** el ratón pilota y apunta; el teclado lleva el gas y el alabeo.
 
   | Entrada | Acción |
   |---------|--------|
-  | W / S | Morro arriba / abajo. **Manteniendo W la nave da un rizo completo**; puedes volar boca abajo |
-  | A / D | Ladear y girar a izquierda / derecha |
-  | Doble toque de A / D (o ← / →) | Tonel |
-  | ↑ / ↓ (o X) | Acelerar / frenar; sin tocar, velocidad de crucero |
-  | Mayús / Espacio | Turbo |
-  | Ratón | **Punto de mira de los cañones**: disparan hacia él dentro de un cono de unos 25 grados alrededor del morro. Fuera del cono, la mira se vuelve gris y los disparos salen por el borde del cono (cuadradito) |
+  | Ratón | **Pilota:** la nave gira y cabecea hacia el punto de mira, con más fuerza cuanto más lo apartes del morro (con la mira sobre la marca del morro, vuela recta). Es respecto a la nave: ladeada, «arriba» es hacia su techo, así que ladear y tirar hacia arriba da un viraje cerrado, y mantener la mira arriba da un **rizo** completo |
+  | | **Apunta:** los cañones disparan hacia la mira dentro de un cono de unos 25 grados alrededor del morro; fuera del cono la mira se vuelve gris y los disparos salen por el borde (cuadradito) |
   | Mira sobre un enemigo | Lo **enfoca** (la mira se pone roja): pasa a ser tu blanco y los cañones apuntan solos a su punto de anticipación |
+  | W / S (o ↑ / ↓) | Acelerar / frenar; sin tocar, velocidad de crucero |
+  | A / D | **Voltear** la nave sobre su eje (alabeo); al soltar vuelve sola a su posición normal |
+  | ← / → | Tonel de esquiva |
+  | Mayús / Espacio | Turbo |
   | Clic izquierdo / derecho | Láser / torpedo, como en cenital |
 
-- **Mando suave, como un avión planeando:** W/S y A/D inclinan la palanca poco a poco (el giro llega al máximo en algo más de un segundo, con virajes amplios) y al soltar vuelve al centro: la nave sale del giro y, si está cerca del nivel, se nivela sola planeando. Así puedes hacer correcciones pequeñas con toques cortos.
-- **Rizos:** W y S mandan la velocidad de cabeceo, no un ángulo fijo; manteniendo W el morro sigue subiendo hasta dar la vuelta completa (unos 4 s con el X-wing). En lo alto del rizo pierdes velocidad y la recuperas al bajar. Boca abajo, A/D siguen girando hacia la izquierda y la derecha de la nave.
-- **La mira también dirige:** si apartas el punto de mira de la marca del morro, la nave gira y cabecea suavemente hacia él (con el ratón en la marca, vuela recta). Combinado con WASD, puedes pilotar solo con el ratón en los ajustes finos.
+- Sin mando y cerca del nivel, la nave se nivela sola, planeando. En lo alto de un rizo pierdes velocidad y la recuperas al bajar; puedes volar boca abajo.
 - La marca en forma de W, por delante de la nave, indica hacia dónde apunta el morro.
 - El horizonte se inclina un poco en los virajes. Una escala de cabeceo marca la línea de nivel y cada 10 grados, y el altímetro muestra altitud, velocidad vertical y el aviso de techo o fondo de combate.
 - R fija el enemigo que se ve más cerca del punto de mira. El blanco lleva corchetes, blocaje y rombo de anticipación como en cenital; si queda fuera de la vista, una flecha en el borde indica hacia qué lado girar.

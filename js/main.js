@@ -18,7 +18,7 @@ function update(dt) {
       if (cockpitOn()) { if (pressed.z || mouse.wheel) { OPTS.fovI = clamp(pressed.z ? (OPTS.fovI + 1) % CK.fovs.length : OPTS.fovI + mouse.wheel, 0, CK.fovs.length - 1); saveOpts(); toast('CAMPO DE VISION ' + Math.round(CK.fovs[OPTS.fovI] * 57.3) + ' GRADOS'); } }
       else { if (pressed.z) setZoom((ZI + 1) % ZOOMS.length); if (mouse.wheel) setZoom(ZI + mouse.wheel); }
       if (pressed.n) { OPTS.mini = !OPTS.mini; saveOpts(); }
-      if (pressed.v) { OPTS.cockpit = !OPTS.cockpit; saveOpts(); toast(OPTS.cockpit ? 'VISTA TRASERA: WASD VUELA · RATON APUNTA · FLECHAS GAS' : 'VISTA CENITAL'); }
+      if (pressed.v) { OPTS.cockpit = !OPTS.cockpit; saveOpts(); toast(OPTS.cockpit ? 'VISTA TRASERA: RATON PILOTA · W/S GAS · A/D VOLTEAR' : 'VISTA CENITAL'); }
       updateGame(dt); break;
     case 'pause': updatePause(); break;
     case 'result': updateResult(); break;
