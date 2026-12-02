@@ -11,9 +11,9 @@ const otherFac = f => f === 'reb' ? 'imp' : 'reb';
 
 // armas secundarias (botón derecho)
 const TORP = {
-  proton: { name: 'TORPEDO DE PROTONES', short: 'TORPEDOS', dmg: 140, vs: 55, spd: 430, acc: 900, turn: 2.4, life: 4.5, blast: 34, cd: 0.9, col: '#7fd0ff', gl: 'b' },
-  conc: { name: 'MISIL DE CONMOCION', short: 'MISILES', dmg: 65, vs: 50, spd: 600, acc: 1400, turn: 3.6, life: 3.2, blast: 20, cd: 0.55, col: '#ffd27a', gl: 'o' },
-  bomb: { name: 'BOMBA DE PROTONES', short: 'BOMBAS', dmg: 200, vs: 45, spd: 300, acc: 500, turn: 1.2, life: 5, blast: 60, cd: 1.2, col: '#ff8ae0', gl: 'p' },
+  proton: { name: 'TORPEDO DE PROTONES', short: 'TORPEDOS', dmg: 140, vs: 38, spd: 430, acc: 900, turn: 2.4, life: 4.5, blast: 34, cd: 0.9, col: '#7fd0ff', gl: 'b' },
+  conc: { name: 'MISIL DE CONMOCION', short: 'MISILES', dmg: 65, vs: 42, spd: 600, acc: 1400, turn: 3.6, life: 3.2, blast: 20, cd: 0.55, col: '#ffd27a', gl: 'o' },
+  bomb: { name: 'BOMBA DE PROTONES', short: 'BOMBAS', dmg: 200, vs: 32, spd: 300, acc: 500, turn: 1.2, life: 5, blast: 60, cd: 1.2, col: '#ff8ae0', gl: 'p' },
 };
 
 // cazas: el morro apunta a +x; guns = cañones en coordenadas locales; link = cañones por disparo
@@ -62,6 +62,8 @@ const SHIPS = {
   drone: { id: 'drone', name: 'DIANA', fac: 'none', role: 'DRON', hull: 30, shield: 0, spd: 120, acc: 200, turn: 2.5, r: 9, guns: [[6, 0]], link: 1, gun: { dmg: 3, cd: 0.6, cost: 0, spd: 600, life: 0.9 }, torp: null, nt: 0 },
 };
 // equilibrio: daño de láser y cadencia globales (un caza aguanta unos segundos de fuego continuo)
+// los TIE: sin escudos pero más maniobrables
+for (const k in SHIPS) if (SHIPS[k].fac === 'imp') { SHIPS[k].turn = +(SHIPS[k].turn * 1.2).toFixed(2); SHIPS[k].hull = Math.round(SHIPS[k].hull * 1.15); }
 for (const k in SHIPS) { const g = SHIPS[k].gun; g.dmg = +(g.dmg * 0.13 * (SHIPS[k].fac === 'imp' ? 1.4 : 1)).toFixed(2); g.cd = +(g.cd * 1.25).toFixed(3); }
 const ROSTER = { reb: ['xwing', 'awing', 'ywing', 'bwing'], imp: ['tie', 'tiei', 'tieb', 'tiea'] };
 // mezcla de cazas enemigos por rol: cazas (interceptan) y bombarderos (atacan naves grandes)
@@ -92,7 +94,7 @@ const CAPS = {
     poly: [[62, 0], [46, -22], [-54, -22], [-66, 0], [-54, 22], [46, 22]], turrets: [[-30, 0]], gens: [], tw: 1,
   },
   station: {
-    id: 'station', name: 'ESTACION', fac: 'any', hull: 12000, spd: 0,
+    id: 'station', name: 'ESTACION', fac: 'any', hull: 14000, spd: 0,
     poly: Array.from({ length: 12 }, (_, i) => [Math.cos(i / 12 * 6.283) * 210, Math.sin(i / 12 * 6.283) * 210]),
     turrets: Array.from({ length: 8 }, (_, i) => [Math.cos(i / 8 * 6.283 + 0.4) * 175, Math.sin(i / 8 * 6.283 + 0.4) * 175]),
     gens: [], hangar: [0, 0], tw: 2,

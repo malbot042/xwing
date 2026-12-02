@@ -57,11 +57,19 @@ function shipPhysics(s, dt) {
   if (boosting) tgt = vmax;
   // tras un choque la nave pierde la velocidad de verdad
   const real = Math.hypot(s.vx, s.vy); if (real < s.v * 0.6) s.v = real;
-  s.v = approach(s.v, tgt, (tgt > s.v ? t.acc * (boosting ? 1.8 : 1.1) : t.acc * 1.6) * dt);
+  // planeo: al soltar el acelerador la nave conserva la velocidad y vuelve despacio al crucero;
+  // acelerar y frenar a fondo es progresivo
+  const coast = !drone && !I.th && !boosting && I.spd == null;
+  s.v = approach(s.v, tgt, (coast ? t.acc * 0.18 : tgt > s.v ? t.acc * (boosting ? 1.2 : 0.75) : t.acc * 0.9) * dt);
   // giro: más cerrado a baja velocidad, más abierto con turbo
   const sf = s.v / t.spd, rate = t.turn * (1.35 - 0.45 * clamp(sf, 0, 1.6)) * (boosting ? 0.8 : 1);
-  const prevA = s.a; s.a = turnTo(s.a, I.aim, rate * dt);
-  s.bank = approach(s.bank || 0, clamp(wrap(s.a - prevA) / (rate * dt || 1), -1, 1) * 0.55, dt * 5);
+  // el morro tiene inercia de giro: entra y sale de las curvas con suavidad
+  const want = clamp(wrap(I.aim - s.a) * 4.5, -rate, rate);
+  s.av = approach(s.av || 0, want, rate * 7 * dt);
+  s.a = wrap(s.a + s.av * dt);
+  s.bank = approach(s.bank || 0, clamp(s.av / t.turn, -1, 1) * 0.6, dt * 4);
+  // los virajes cerrados cuestan velocidad, como a un avión
+  if (!drone) s.v = Math.max(vmin, s.v - Math.abs(s.av) / t.turn * t.spd * 0.22 * dt);
   // tonel: impulso lateral corto con un instante de invulnerabilidad a los láseres
   s.rollCd = Math.max(0, (s.rollCd || 0) - dt);
   if (I.roll && !s.rollT && s.rollCd <= 0 && s.energy >= 12 && !drone) { s.rollT = 0.45; s.rollDir = Math.sign(I.roll); s.rollCd = 1.1; s.energy -= 12; if (s === player) SFX.roll(); }
@@ -69,12 +77,12 @@ function shipPhysics(s, dt) {
   let lat = 0;
   if (s.rollT) { lat = s.rollDir * t.spd * 1.1 * Math.sin(s.rollT / 0.45 * Math.PI); s.rollT = Math.max(0, s.rollT - dt); }
   const ca = Math.cos(s.a), sa = Math.sin(s.a);
-  const dvx = ca * s.v - sa * lat, dvy = sa * s.v + ca * lat, grip = Math.min(1, 9 * dt);
+  const dvx = ca * s.v - sa * lat, dvy = sa * s.v + ca * lat, grip = Math.min(1, (boosting ? 2.4 : 3.4) * dt);   // agarre bajo: derrapa un poco en las curvas
   s.vx += (dvx - s.vx) * grip; s.vy += (dvy - s.vy) * grip;
   s.x += s.vx * dt; s.y += s.vy * dt;
   s.th = approach(s.th, clamp(s.v / t.spd - 0.2, 0, 1) + (boosting ? 0.6 : 0), dt * 4);
   if (boosting) s.energy -= 26 * dt; else s.energy = Math.min(100, s.energy + 24 * dt);
-  if (t.shield && G.t - s.hitT > 3) s.shield = Math.min(t.shield, s.shield + t.shield * 0.08 * dt);
+  if (t.shield && G.t - s.hitT > 5) s.shield = Math.min(t.shield, s.shield + t.shield * 0.05 * dt);
   s.cd -= dt; s.tcd -= dt; s.flash = Math.max(0, s.flash - dt * 5); s.shFlash = Math.max(0, s.shFlash - dt * 4);
   // estela del motor
   if (s.th > 0.15 && G.frame % 2 === 0 && Math.abs(s.x - G.cam.x) < W && Math.abs(s.y - G.cam.y) < H) {

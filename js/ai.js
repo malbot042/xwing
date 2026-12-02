@@ -114,7 +114,7 @@ function aiShip(s, dt) {
   updateLock(s, dt);
   if (s.locked && s.torps > 0 && ai.torpT <= 0) {
     const want = isCap ? d < 1100 : (ai.role === 'bomber' ? false : d < 900 && Math.random() < 0.5);
-    if (want && fireTorp(s)) ai.torpT = isCap ? rand(3, 5) : rand(14, 24) / sk.react;
+    if (want && fireTorp(s)) ai.torpT = isCap ? rand(3, 5) : rand(22, 36) / sk.react;
     else ai.torpT = 0.5;
   }
 }

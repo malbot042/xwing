@@ -43,7 +43,13 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 
 ## Vuelo
 
-El vuelo es arcade, como un avión y no como una nave en el vacío: la nave avanza siempre en la dirección del morro, sin derrapar ni flotar. Cuanto más despacio vas, más cerrado giras (frena con S para ganar a un enemigo en un giro), y con turbo vas más rápido pero giras más abierto. Al girar, la nave se inclina.
+El vuelo es arcade, como un avión en la atmósfera y no como una nave en el vacío:
+
+- La nave avanza siempre hacia el morro. Sin tocar nada vuela a velocidad de crucero; si sueltas el acelerador tras acelerar o frenar, **planea** y vuelve despacio al crucero.
+- El morro tiene **inercia de giro**: entra y sale de las curvas con suavidad en lugar de saltar a la mira.
+- Cuanto más despacio vas, más cerrado giras (frena con S para ganar a un enemigo en un giro). Con turbo vas más rápido, pero giras más abierto y derrapas más.
+- Los **virajes cerrados cuestan velocidad** y en las curvas la nave **derrapa** un poco hacia fuera.
+- Al girar, la nave se inclina.
 
 ## Naves
 
@@ -56,14 +62,14 @@ El vuelo es arcade, como un avión y no como una nave en el vacío: la nave avan
 
 | Imperio | Rol | Casco | Escudo | Secundaria |
 |---------|-----|-------|--------|-----------|
-| TIE/LN | caza de línea, ágil | 110 | — | 4 misiles |
-| TIE INTERCEPTOR | 4 cañones, el más rápido | 115 | — | 6 misiles |
-| TIE BOMBER | bombardero | 210 | — | 8 bombas de protones |
-| TIE ADVANCED | caza de élite | 130 | 50 | 8 misiles |
+| TIE/LN | caza de línea, ágil | 127 | — | 4 misiles |
+| TIE INTERCEPTOR | 4 cañones, el más rápido | 132 | — | 6 misiles |
+| TIE BOMBER | bombardero | 242 | — | 8 bombas de protones |
+| TIE ADVANCED | caza de élite | 150 | 50 | 8 misiles |
 
-- Los escudos absorben el daño primero y se regeneran 3 s después del último impacto.
-- Las naves imperiales no tienen escudos (salvo el TIE Advanced), pero sus láseres pegan más fuerte.
-- Los torpedos y las bombas hacen mucho más daño a las naves grandes que a los cazas.
+- Los escudos absorben el daño primero y se regeneran 5 s después del último impacto.
+- Las naves imperiales no tienen escudos (salvo el TIE Advanced), pero tienen más casco, giran un 20 % más y sus láseres pegan más fuerte.
+- Los torpedos y las bombas están pensados para naves grandes: a un caza solo le quitan unos 40 puntos.
 
 ## Misiones
 
